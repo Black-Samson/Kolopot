@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# env & secrets — NEVER commit
+.env
+.env.*
+!.env.example
+*.pem
+id.json
+*-keypair.json
+keypairs/
+
+# Anchor / Rust
+target/
+.anchor/
+test-ledger/
+
+# Next.js / Vercel
+.next/
+out/
+.vercel/
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+coverage/
+.turbo/
