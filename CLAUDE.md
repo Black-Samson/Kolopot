@@ -36,7 +36,7 @@ kolopot/
 ├── tests/                    # Anchor TS tests
 ├── packages/core/            # Chat-agnostic logic: circles, rates, linking, tx builders
 ├── packages/bot/             # Telegram adapter (grammY). Only talks to core.
-├── apps/web/                 # Next.js app: pages + API routes (bot webhook, Solana Pay, cron)
+├── apps/web/                 # Next.js app (exists): pages + API routes (bot webhook, Solana Pay, cron)
 ├── supabase/                 # SQL migrations
 └── docs/                     # PROMPTS.md, ARCHITECTURE.md, DECISIONS.md, checklist
 ```
@@ -51,7 +51,9 @@ Rules:
 
 - Solana: Anchor (latest stable, pin the version in Anchor.toml), **devnet only**.
 - TS Solana client: `@coral-xyz/anchor` + `@solana/web3.js` 1.x + `@solana/spl-token` (for compatibility with the Anchor client).
-- Web: Next.js (App Router) + TypeScript + Tailwind, `@solana/wallet-adapter-react` (Phantom, Solflare), `@solana/pay`.
+- Web: Next.js 16 (App Router) + TypeScript + Tailwind v4, `@solana/wallet-adapter-react` (Phantom, Solflare), `@solana/pay`. **`apps/web` already exists** (package `@kolopot/web`, `src/` dir, alias `@/*`). Next 16 has breaking changes: read `apps/web/AGENTS.md` and the docs in `node_modules/next/dist/docs/` before writing Next code.
+- UI (installed, see `docs/UI-GUIDE.md`): shadcn/ui (Radix base, components in `apps/web/src/components/ui/`), Lucide icons, Sonner toasts (`<Toaster />` already in the root layout), Recharts for the value chart, Motion for 1–2 key moments only (paid tick, payout celebration). **No other UI libraries without asking.** Colours only via the tokens in `apps/web/src/app/globals.css`, never hex codes in components. Every transaction uses `toast.promise`. Add shadcn components with `pnpm dlx shadcn@latest add <name>` from `apps/web`.
+- `/ui-kit` is a demo-data practice page. Keep it unlinked, and delete it before submission.
 - Bot: grammY (TypeScript), webhook mode.
 - Database: Supabase (Postgres). Service role key is server-side only.
 - Hosting: Vercel (free plan). Free cron runs once a day only; use GitHub Actions schedule for more frequent reminders.

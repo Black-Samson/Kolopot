@@ -44,9 +44,9 @@ Then give me the exact install commands for anything missing, in order, for WSL 
 Read CLAUDE.md. Scaffold the repo exactly as described in its Architecture section:
 
 1. Initialise an Anchor workspace at the repo root with a program named `kolopot` (Anchor.toml at root, programs/kolopot, tests/). Use the latest stable Anchor and pin it. Set the provider cluster to devnet.
-2. Set up a pnpm workspace including apps/*, packages/*, and the root (for Anchor tests).
+2. A pnpm workspace (root package.json + pnpm-workspace.yaml) and apps/web (Next.js + UI stack) ALREADY EXIST — don't recreate or overwrite them. If `anchor init` needs an empty folder, init in a temp folder and move Anchor.toml, programs/, tests/ and migrations/ into the root, merging the root package.json (keep existing scripts, add the Anchor test deps and an "anchor-test" script).
 3. Create empty TypeScript packages `@kolopot/core` and `@kolopot/bot` with strict tsconfig, and a shared tsconfig.base.json.
-4. Do NOT create the Next.js app yet.
+4. Don't touch apps/web in this prompt.
 5. Make sure .gitignore covers target/, node_modules, .env*, except .env.example, keypair json files, .anchor/, .next/, .vercel/.
 6. Run `anchor build` to confirm the empty program compiles, and `anchor keys sync`.
 
@@ -177,7 +177,7 @@ Messages: short, plain English, friendly, no crypto jargon ("pot", "round", "you
 ## Prompt 8 — Next.js app: webhook, link, create, join, pay
 
 ```
-Read CLAUDE.md. Create apps/web (Next.js App Router, TypeScript, Tailwind, mobile-first). Server code uses @kolopot/core and @kolopot/bot.
+Read CLAUDE.md, apps/web/AGENTS.md and docs/UI-GUIDE.md. apps/web already exists (Next.js 16, Tailwind v4, shadcn/ui, Sonner, Lucide). Build on it — mobile-first. Server code uses @kolopot/core and @kolopot/bot. Use the existing shadcn components and toast.promise for every transaction.
 
 API routes:
 - POST /api/telegram — grammY webhook handler, verified with Telegram's secret_token header.
@@ -214,14 +214,14 @@ Server-render it so the page is fast on mobile. Commit.
 
 ## Prompt 10 — UI design pass (use your references)
 
-Before running this, put your UI references (screenshots or links) in `docs/ui-references/` and fill in the brackets.
+Before running this: (1) put your UI references (screenshots or links) in `docs/ui-references/`, (2) run the UI UX Pro Max prompt from `docs/UI-GUIDE.md` section 7 and apply the palette you like to `globals.css`, (3) fill in the brackets below.
 
 ```
-Read CLAUDE.md. Do a design pass on every page in apps/web using the references in docs/ui-references/:
+Read CLAUDE.md and docs/UI-GUIDE.md. Do a design pass on every page in apps/web using the references in docs/ui-references/ and the tokens already in globals.css:
 [DESCRIBE WHAT YOU LIKE: e.g. "the colour palette and card style from ref-1.png, the big-number balance header from ref-2.png, the member list from ref-3"]
 
 Brand: name "Kolopot". Feel: warm, trustworthy, fintech — not a crypto dashboard. Big numbers, few words, clear "paid / waiting / your turn" states, generous tap targets, works at 360px wide. 
-Set up design tokens (colours, radius, spacing, type scale) in Tailwind config first, then restyle pages one by one: /link, /c/[circle]/pay, /c/[circle], /create, /c/[circle]/join, then a simple landing page at /.
+Tokens live in apps/web/src/app/globals.css (Tailwind v4 has no tailwind.config). Adjust tokens first, then restyle pages one by one: /link, /c/[circle]/pay, /c/[circle], /create, /c/[circle]/join, then a simple landing page at /.
 Keep all CoinGecko attribution visible. Don't change any logic. Commit per page (style(web): ...).
 ```
 **You verify:** open each page on your phone. The pay page is clear to someone who has never used crypto.
