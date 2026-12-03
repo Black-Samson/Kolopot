@@ -6,3 +6,4 @@ export * from "./circles";
 export * from "./coingecko";
 export * from "./cache";
 export * from "./rates";
+export * from "./linking";
