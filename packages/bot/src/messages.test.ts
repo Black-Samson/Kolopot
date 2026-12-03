@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import * as M from "./messages";
+import { activeCircle, RATE, TEN_USDC, W } from "./test/fixtures";
+
+const names = new Map([[W.ada, "ada_o"], [W.chi, "chi<b>"]]);
+
+describe("money and attribution", () => {
+  it("shows USDC with the naira value", () => {
+    expect(M.money(TEN_USDC, RATE)).toBe("10.00 USDC (≈ ₦13,555.20)");
+  });
+
+  it("says the naira value is unavailable instead of guessing", () => {
+    expect(M.money(TEN_USDC, null)).toBe("10.00 USDC (₦ value unavailable right now)");
+    expect(M.rateFooter(null)).toBe("");
+  });
+
+  it("credits CoinGecko with a link and the rate time", () => {
+    const f = M.rateFooter(RATE);
+    expect(f).toContain("₦ rate as of 3 Dec 2026, 14:05");
+    expect(f).toContain('Data provided by <a href="https://www.coingecko.com">CoinGecko</a>');
+  });
+});
+
+describe("names", () => {
+  it("uses @username when known, short wallet otherwise, and escapes HTML", () => {
+    expect(M.who(W.ada, names)).toBe("@ada_o");
+    expect(M.who(W.bayo, names)).toBe("<code>Bayo…1111</code>");
+    expect(M.who(W.chi, names)).toBe("@chi&lt;b&gt;");
+  });
+});
+
+describe("periodText", () => {
+  it("names weekly and monthly", () => {
+    expect(M.periodText(M.WEEK_SECONDS)).toBe("every week");
+    expect(M.periodText(M.MONTH_SECONDS)).toBe("every month");
+    expect(M.periodText(3 * 86400)).toBe("every 3 days");
+  });
+});
+
+describe("status", () => {
+  const base = { name: "Friends", names, rate: RATE, dashboardUrl: "https://k.example/c/x", testToken: false };
+
+  it("shows round, who paid, who is waited on, whose turn and the pot in USDC and ₦", () => {
+    const m = M.status({ ...base, circle: activeCircle() });
+    expect(m.text).toContain("<b>Friends</b>");
+    expect(m.text).toContain("Round <b>2 of 3</b> · 2 of 3 paid");
+    expect(m.text).toContain("Pot this round: 30.00 USDC (≈ ₦40,665.60)");
+    expect(m.text).toContain("Their turn: <code>Bayo…1111</code>");
+    expect(m.text).toContain("1. @ada_o: ✅ paid (had their turn)");
+    expect(m.text).toContain("2. <code>Bayo…1111</code>: ✅ paid (gets this pot)");
+    expect(m.text).toContain("3. @chi&lt;b&gt;: ⏳ waiting");
+    expect(m.text).toContain("Waiting on: @chi&lt;b&gt;");
+    expect(m.text).toContain("CoinGecko");
+    expect(m.buttons).toEqual([{ text: "Open the dashboard", url: "https://k.example/c/x" }]);
+  });
+
+  it("flags test circles", () => {
+    expect(M.status({ ...base, circle: activeCircle(), testToken: true }).text).toContain("not real USDC");
+  });
+
+  it("says everyone paid when the round is complete", () => {
+    const c = activeCircle({ waitingOn: [], roundComplete: true });
+    expect(M.status({ ...base, circle: c }).text).toContain("Everyone has paid");
+  });
+
+  it("shows seats for an open circle", () => {
+    const c = activeCircle({
+      status: "open",
+      members: [{ wallet: W.ada, slot: 0, paid: false, received: false, isNextRecipient: false }],
+      seatsLeft: 2,
+      waitingOn: [],
+      nextRecipient: null,
+    });
+    const t = M.status({ ...base, circle: c }).text;
+    expect(t).toContain("1 of 3 joined (2 seats left)");
+    expect(t).not.toContain("Round");
+  });
+
+  it("works without a rate (no ₦, no attribution)", () => {
+    const t = M.status({ ...base, circle: activeCircle(), rate: null }).text;
+    expect(t).toContain("₦ value unavailable right now");
+    expect(t).not.toContain("CoinGecko");
+  });
+});
+
+describe("newCircleReady", () => {
+  it("summarises the circle and escapes the name", () => {
+    const m = M.newCircleReady({
+      name: "Tolu & co",
+      amount: TEN_USDC,
+      members: 5,
+      periodSeconds: M.WEEK_SECONDS,
+      adminName: "@tolu",
+      createUrl: "https://k.example/create?x=1",
+      rate: RATE,
+    });
+    expect(m.text).toContain("<b>Tolu &amp; co</b>");
+    expect(m.text).toContain("10.00 USDC (≈ ₦13,555.20) every week");
+    expect(m.text).toContain("5 members, so 5 rounds");
+    expect(m.text).toContain("50.00 USDC");
+    expect(m.buttons[0]?.text).toBe("Create the circle");
+  });
+});
+
+describe("notifications", () => {
+  it("contribution names the payer and who is left", () => {
+    const t = M.contributionNotice({ name: "Friends", circle: activeCircle(), payer: W.bayo, names }).text;
+    expect(t).toBe("✅ <code>Bayo…1111</code> paid round 2 of <b>Friends</b> (2 of 3 paid).\nStill waiting on: @chi&lt;b&gt;");
+  });
+
+  it("payout mentions the recipient, amount and the next turn", () => {
+    const c = activeCircle({ currentRound: 2, nextRecipient: W.chi });
+    const t = M.payoutNotice({
+      name: "Friends",
+      circle: c,
+      paidRound: 1,
+      recipient: W.bayo,
+      amount: 30_000_000n,
+      names,
+      rate: RATE,
+      dashboardUrl: "https://k.example/c/x",
+    }).text;
+    expect(t).toContain("Round 2 is done: <code>Bayo…1111</code> received the pot of 30.00 USDC");
+    expect(t).toContain("Round 3 of 3 starts now. Next turn: @chi&lt;b&gt;");
+  });
+
+  it("payout on the last round says the circle is complete", () => {
+    const c = activeCircle({ status: "completed", currentRound: 3, nextRecipient: null, waitingOn: [] });
+    const t = M.payoutNotice({
+      name: "Friends",
+      circle: c,
+      paidRound: 2,
+      recipient: W.chi,
+      amount: 30_000_000n,
+      names,
+      rate: null,
+      dashboardUrl: "https://k.example/c/x",
+    }).text;
+    expect(t).toContain("That was the last round");
+  });
+
+  it("reminder lists everyone still unpaid with a pay button", () => {
+    const m = M.reminderNotice({ name: null, circle: activeCircle(), names, rate: RATE, payUrl: "https://k.example/p" });
+    expect(m.text).toContain("round 2 of your circle is still waiting on @chi&lt;b&gt;");
+    expect(m.buttons[0]).toEqual({ text: "Pay my share", url: "https://k.example/p" });
+  });
+});

@@ -1,0 +1,384 @@
+// Every message the bot sends, as pure functions (no network), so they can be unit-tested.
+// Telegram HTML parse mode: anything user-supplied goes through esc().
+//
+// Tone: short, plain English, friendly. Say "pot", "round", "your turn", "link your wallet".
+// Avoid "transaction", "PDA", "sign", "on-chain" unless there's no plain way to say it.
+import {
+  COINGECKO_ATTRIBUTION,
+  formatNgn,
+  formatRateAsOf,
+  formatUsdcWithUnit,
+  usdcToNgn,
+  type CircleView,
+} from "@kolopot/core";
+
+export interface Button {
+  text: string;
+  url: string;
+}
+
+export interface Message {
+  /** Telegram HTML. */
+  text: string;
+  buttons: Button[];
+}
+
+/** ₦ per USDC from CoinGecko, or null when it couldn't be fetched (we then say so). */
+export type NgnRate = { ngnPerUsdc: number; asOf: Date } | null;
+
+const msg = (text: string, buttons: Button[] = []): Message => ({ text, buttons });
+
+export function esc(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+export function shortWallet(wallet: string): string {
+  return wallet.length > 10 ? `${wallet.slice(0, 4)}…${wallet.slice(-4)}` : wallet;
+}
+
+/** "@ada" for linked users with a username, otherwise a short wallet. */
+export function who(wallet: string, names: Map<string, string>): string {
+  const u = names.get(wallet);
+  return u ? `@${esc(u)}` : `<code>${shortWallet(wallet)}</code>`;
+}
+
+/** "10.00 USDC (≈ ₦13,555.20)", or says the ₦ value is unavailable. */
+export function money(baseUnits: bigint, rate: NgnRate): string {
+  const usdc = formatUsdcWithUnit(baseUnits);
+  if (!rate) return `${usdc} (₦ value unavailable right now)`;
+  return `${usdc} (≈ ${formatNgn(usdcToNgn(baseUnits, rate.ngnPerUsdc))})`;
+}
+
+/** Attribution line, shown whenever a ₦ value from CoinGecko is shown. */
+export function rateFooter(rate: NgnRate): string {
+  if (!rate) return "";
+  // COINGECKO_ATTRIBUTION.text is "Data provided by CoinGecko"; the name itself is the link.
+  const lead = COINGECKO_ATTRIBUTION.text.replace(/CoinGecko$/, "");
+  return `\n\n<i>₦ ${esc(formatRateAsOf(rate.asOf))} · ${esc(lead)}<a href="${COINGECKO_ATTRIBUTION.url}">CoinGecko</a></i>`;
+}
+
+export const WEEK_SECONDS = 7 * 24 * 60 * 60;
+export const MONTH_SECONDS = 30 * 24 * 60 * 60;
+
+export function periodText(seconds: number): string {
+  if (seconds === WEEK_SECONDS) return "every week";
+  if (seconds === MONTH_SECONDS) return "every month";
+  if (seconds % 86400 === 0) return `every ${seconds / 86400} days`;
+  return `every ${Math.round(seconds / 3600)} hours`;
+}
+
+const circleName = (name: string | null) => (name ? `<b>${esc(name)}</b>` : "your circle");
+
+const TEST_TOKEN_NOTE = "\n🧪 <i>Test circle: it uses devnet test tokens, not real USDC.</i>";
+
+// ---------- general ----------
+
+export const HELP = msg(
+  [
+    "<b>Kolopot</b> runs your group's savings circle (ajo / esusu).",
+    "Everyone puts in the same amount each round. The whole pot goes to one member each round, in the order people joined. The money sits in a program on Solana, not with a person, so nobody can run off with it.",
+    "",
+    "<b>Commands</b>",
+    "/start: link your wallet (in a private chat with me)",
+    "/newcircle <i>name amount members weekly|monthly</i>: start a circle in this group",
+    "   e.g. <code>/newcircle Friends 10 5 weekly</code>",
+    "/join: take a seat in this group's circle",
+    "/pay: pay your share for this round",
+    "/status: who has paid and whose turn it is",
+    "/help: this message",
+  ].join("\n"),
+);
+
+export const ERROR = msg("Sorry, something went wrong on our side. Please try again in a minute.");
+
+export const GROUP_ONLY = msg("Please use this command in your group chat, not here.");
+
+export function welcome(input: { linkedWallet: string | null; linkUrl: string }): Message {
+  const intro =
+    "Welcome to <b>Kolopot</b> 👋\n\nKolopot runs your savings circle (ajo / esusu) right in your Telegram group. Everyone puts in the same amount each round, and the whole pot goes to one member, in turn. The money is held by a program on Solana, not by a person.";
+  if (input.linkedWallet) {
+    return msg(
+      `${intro}\n\nYour wallet <code>${shortWallet(input.linkedWallet)}</code> is linked. You're all set: go back to your group and use /join or /pay.\n\nWant to use a different wallet? Tap below (the link works for 10 minutes).`,
+      [{ text: "Link a different wallet", url: input.linkUrl }],
+    );
+  }
+  return msg(
+    `${intro}\n\n<b>Step 1:</b> link your wallet (Phantom or Solflare). It's free and takes a few seconds. The link works for 10 minutes.`,
+    [{ text: "Link your wallet", url: input.linkUrl }],
+  );
+}
+
+export function startInGroup(botUsername: string): Message {
+  return msg("Hi! To link your wallet, open a private chat with me and tap Start.", [
+    { text: "Open a private chat", url: `https://t.me/${botUsername}?start=link` },
+  ]);
+}
+
+export function needLinkedWallet(botUsername: string): Message {
+  return msg("You need to link your wallet first. Open a private chat with me and tap Start: it takes a few seconds.", [
+    { text: "Link your wallet", url: `https://t.me/${botUsername}?start=link` },
+  ]);
+}
+
+export const NO_CIRCLE_IN_CHAT = msg(
+  "This group doesn't have a circle yet. Start one with:\n<code>/newcircle Friends 10 5 weekly</code>\n(name, USDC each per round, number of members, weekly or monthly)",
+);
+
+// ---------- /newcircle ----------
+
+export const NEWCIRCLE_USAGE = msg(
+  [
+    "To start a circle, send:",
+    "<code>/newcircle &lt;name&gt; &lt;amount&gt; &lt;members&gt; &lt;weekly|monthly&gt;</code>",
+    "",
+    "Example: <code>/newcircle Friends 10 5 weekly</code>",
+    "That's a circle called Friends where 5 people each put in 10 USDC every week.",
+  ].join("\n"),
+);
+
+export function newCircleInvalid(problem: string): Message {
+  return msg(`${esc(problem)}\n\n${NEWCIRCLE_USAGE.text}`);
+}
+
+export function circleAlreadyRunning(name: string | null): Message {
+  return msg(
+    `This group already has a circle running (${circleName(name)}). Use /status to see it. You can start a new one once it's finished.`,
+  );
+}
+
+export function newCircleReady(input: {
+  name: string;
+  amount: bigint;
+  members: number;
+  periodSeconds: number;
+  adminName: string;
+  createUrl: string;
+  rate: NgnRate;
+}): Message {
+  const pot = input.amount * BigInt(input.members);
+  return msg(
+    [
+      `New circle: <b>${esc(input.name)}</b>`,
+      `• Each member puts in ${money(input.amount, input.rate)} ${periodText(input.periodSeconds)}`,
+      `• ${input.members} members, so ${input.members} rounds`,
+      `• Each round, one member gets the pot: ${money(pot, input.rate)}`,
+      "",
+      `${esc(input.adminName)}, tap below to create it with your wallet. Then everyone can use /join.`,
+    ].join("\n") + rateFooter(input.rate),
+    [{ text: "Create the circle", url: input.createUrl }],
+  );
+}
+
+// ---------- /join ----------
+
+export function joinInvite(input: { name: string | null; circle: CircleView; joinUrl: string; rate: NgnRate }): Message {
+  const c = input.circle;
+  return msg(
+    [
+      `Join ${circleName(input.name)}`,
+      `• You'll put in ${money(c.contributionAmount, input.rate)} ${periodText(c.periodSeconds)}`,
+      `• When it's your turn, you get the pot: ${money(c.potSize, input.rate)}`,
+      `• Seats left: ${c.seatsLeft} of ${c.maxMembers}. Turns go in the order people join.`,
+      "",
+      "Tap below to take your seat with your linked wallet.",
+    ].join("\n") + rateFooter(input.rate),
+    [{ text: "Join the circle", url: input.joinUrl }],
+  );
+}
+
+export function joinNotOpen(circle: CircleView): Message {
+  if (circle.status === "completed") return msg("This circle has finished, so it can't take new members.");
+  return msg(`This circle is full (${circle.members.length} of ${circle.maxMembers}) and has already started.`);
+}
+
+export const ALREADY_MEMBER = msg("You're already in this circle 👍 Use /status in the group to see where things are.");
+
+export const JOIN_SENT_TO_DM = msg("I've sent you a private message with your join link 📩");
+
+export function openDmFirst(botUsername: string, chatId: number): Message {
+  return msg("I can't message you privately yet. Tap below, press Start, and I'll send your join link.", [
+    { text: "Get my join link", url: `https://t.me/${botUsername}?start=join_${chatId}` },
+  ]);
+}
+
+export function linkThenJoin(linkUrl: string): Message {
+  return msg(
+    "Before you can join, link your wallet. It's free and takes a few seconds. The link works for 10 minutes.\n\nWhen you're done, send /join in the group again.",
+    [{ text: "Link your wallet", url: linkUrl }],
+  );
+}
+
+// ---------- /pay ----------
+
+export function payPrompt(input: {
+  name: string | null;
+  circle: CircleView;
+  payUrl: string;
+  rate: NgnRate;
+  testToken: boolean;
+}): Message {
+  const c = input.circle;
+  return msg(
+    [
+      `Pay round ${c.currentRound + 1} of ${c.totalRounds} for ${circleName(input.name)}`,
+      `Your share: ${money(c.contributionAmount, input.rate)}`,
+      "",
+      "Tap below to pay from your linked wallet.",
+    ].join("\n") +
+      (input.testToken ? TEST_TOKEN_NOTE : "") +
+      rateFooter(input.rate),
+    [{ text: "Pay my share", url: input.payUrl }],
+  );
+}
+
+export function alreadyPaid(input: { name: string | null; circle: CircleView; names: Map<string, string> }): Message {
+  const c = input.circle;
+  const waiting = c.waitingOn.map((w) => who(w, input.names)).join(", ");
+  return msg(
+    `You've already paid round ${c.currentRound + 1} of ${circleName(input.name)} ✅` +
+      (waiting ? `\nStill waiting on: ${waiting}` : "\nEveryone has paid: the pot can be released."),
+  );
+}
+
+export function payNotActive(circle: CircleView): Message {
+  if (circle.status === "open") {
+    return msg(
+      `The circle hasn't started yet: ${circle.members.length} of ${circle.maxMembers} seats taken. Payments start once it's full.`,
+    );
+  }
+  return msg("This circle has finished: every member has had their turn. 🎉");
+}
+
+export const NOT_A_MEMBER = msg("You're not a member of this circle. Use /join to take a seat while there are seats left.");
+
+export const NO_CIRCLES_FOR_YOU = msg("You're not in any circle yet. In your group, use /join to take a seat.");
+
+export function linkThenPay(linkUrl: string): Message {
+  return msg("First, link your wallet. It takes a few seconds and the link works for 10 minutes. Then send /pay again.", [
+    { text: "Link your wallet", url: linkUrl },
+  ]);
+}
+
+// ---------- /status ----------
+
+export function status(input: {
+  name: string | null;
+  circle: CircleView;
+  names: Map<string, string>;
+  rate: NgnRate;
+  dashboardUrl: string;
+  testToken: boolean;
+}): Message {
+  const c = input.circle;
+  const w = (wallet: string) => who(wallet, input.names);
+  const lines: string[] = [`${circleName(input.name)}`];
+
+  if (c.status === "open") {
+    lines.push(
+      `Waiting for members: ${c.members.length} of ${c.maxMembers} joined (${c.seatsLeft} ${c.seatsLeft === 1 ? "seat" : "seats"} left). Use /join to take a seat.`,
+    );
+    lines.push(`Each member will put in ${money(c.contributionAmount, input.rate)} ${periodText(c.periodSeconds)}.`);
+    if (c.members.length) {
+      lines.push("", "<b>Turn order so far</b>");
+      c.members.forEach((m) => lines.push(`${m.slot + 1}. ${w(m.wallet)}`));
+    }
+  } else if (c.status === "active") {
+    const paid = c.members.filter((m) => m.paid).length;
+    lines.push(`Round <b>${c.currentRound + 1} of ${c.totalRounds}</b> · ${paid} of ${c.members.length} paid`);
+    lines.push(`Pot this round: ${money(c.potSize, input.rate)}`);
+    if (c.nextRecipient) lines.push(`Their turn: ${w(c.nextRecipient)} 🎯`);
+    lines.push("");
+    for (const m of c.members) {
+      const mark = m.paid ? "✅ paid" : "⏳ waiting";
+      const tag = m.received ? " (had their turn)" : m.isNextRecipient ? " (gets this pot)" : "";
+      lines.push(`${m.slot + 1}. ${w(m.wallet)}: ${mark}${tag}`);
+    }
+    lines.push("");
+    lines.push(
+      c.roundComplete
+        ? "Everyone has paid 🎉 Anyone can release the pot from the dashboard."
+        : `Waiting on: ${c.waitingOn.map(w).join(", ")}. Use /pay to pay your share.`,
+    );
+  } else {
+    lines.push(`Finished ✅ All ${c.totalRounds} rounds are done and every member has had their turn.`);
+  }
+
+  return msg(lines.join("\n") + (input.testToken ? TEST_TOKEN_NOTE : "") + rateFooter(input.rate), [
+    { text: "Open the dashboard", url: input.dashboardUrl },
+  ]);
+}
+
+// ---------- notifications (sent by the web app after it checks the chain) ----------
+
+export function contributionNotice(input: {
+  name: string | null;
+  circle: CircleView;
+  payer: string;
+  names: Map<string, string>;
+}): Message {
+  const c = input.circle;
+  const paid = c.members.filter((m) => m.paid).length;
+  const waiting = c.waitingOn.map((x) => who(x, input.names)).join(", ");
+  return msg(
+    `✅ ${who(input.payer, input.names)} paid round ${c.currentRound + 1} of ${circleName(input.name)} (${paid} of ${c.members.length} paid).` +
+      (waiting ? `\nStill waiting on: ${waiting}` : ""),
+  );
+}
+
+export function roundCompleteNotice(input: {
+  name: string | null;
+  circle: CircleView;
+  names: Map<string, string>;
+  rate: NgnRate;
+  releaseUrl: string;
+}): Message {
+  const c = input.circle;
+  const to = c.nextRecipient ? who(c.nextRecipient, input.names) : "this round's member";
+  return msg(
+    `🎉 Everyone has paid round ${c.currentRound + 1} of ${circleName(input.name)}!\nThe pot of ${money(c.potSize, input.rate)} is ready for ${to}. Anyone can release it.` +
+      rateFooter(input.rate),
+    [{ text: "Release the pot", url: input.releaseUrl }],
+  );
+}
+
+export function payoutNotice(input: {
+  name: string | null;
+  circle: CircleView;
+  /** The round that was paid out (0-based) and who received it, from the confirmed payout. */
+  paidRound: number;
+  recipient: string;
+  amount: bigint;
+  names: Map<string, string>;
+  rate: NgnRate;
+  dashboardUrl: string;
+}): Message {
+  const c = input.circle;
+  const head = `💰 Round ${input.paidRound + 1} is done: ${who(input.recipient, input.names)} received the pot of ${money(input.amount, input.rate)}.`;
+  const next =
+    c.status === "completed"
+      ? `\n\nThat was the last round. ${circleName(input.name)} is complete: every member has had their turn. 🎊`
+      : `\n\nRound ${c.currentRound + 1} of ${c.totalRounds} starts now. Next turn: ${c.nextRecipient ? who(c.nextRecipient, input.names) : "-"}. Use /pay to pay your share.`;
+  return msg(head + next + rateFooter(input.rate), [{ text: "Open the dashboard", url: input.dashboardUrl }]);
+}
+
+export function reminderNotice(input: {
+  name: string | null;
+  circle: CircleView;
+  names: Map<string, string>;
+  rate: NgnRate;
+  payUrl: string;
+}): Message {
+  const c = input.circle;
+  const waiting = c.waitingOn.map((x) => who(x, input.names)).join(", ");
+  return msg(
+    `⏰ Reminder: round ${c.currentRound + 1} of ${circleName(input.name)} is still waiting on ${waiting}.\nEach share is ${money(c.contributionAmount, input.rate)}. The pot goes out once everyone has paid.` +
+      rateFooter(input.rate),
+    [{ text: "Pay my share", url: input.payUrl }],
+  );
+}
+
+// ---------- dev tools ----------
+
+export const DEVATTACH_USAGE = msg(
+  "Dev only. Attach an existing devnet circle to this group:\n<code>/devattach &lt;circle address&gt; [name]</code>",
+);
