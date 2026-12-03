@@ -1,0 +1,46 @@
+// The slice of @kolopot/core the bot uses. createBot() takes this as a parameter, so tests
+// can pass fakes and the bot never reaches Solana or Supabase except through core.
+import * as core from "@kolopot/core";
+import type { ChatCircle, CircleView, MemberCircle } from "@kolopot/core";
+import type { NgnRate } from "./messages";
+
+export interface BotCore {
+  getCircle(address: string): Promise<CircleView | null>;
+  getCircleForChat(chatId: number): Promise<ChatCircle | null>;
+  getChatForCircle(circle: string): Promise<ChatCircle | null>;
+  attachCircleToChat(input: { circle: string; chatId: number; name: string | null; createdBy: number | null }): Promise<void>;
+  findCirclesForWallet(wallet: string): Promise<MemberCircle[]>;
+  getUsernamesForWallets(wallets: string[]): Promise<Map<string, string>>;
+  rememberUsername(userId: number, username: string | null): Promise<void>;
+  createLinkNonce(userId: number): Promise<{ nonce: string; expiresAt: Date }>;
+  getLinkedWallet(userId: number): Promise<string | null>;
+  /** ₦ per USDC from CoinGecko, or null if unavailable (never a made-up value). */
+  getNgnRate(): Promise<NgnRate>;
+  /** The real USDC mint the app uses; circles on another mint are test circles. */
+  usdcMint(): string;
+}
+
+/** The real implementation, backed by @kolopot/core (reads env on first use). */
+export function createCore(log: (msg: string) => void = console.error): BotCore {
+  return {
+    getCircle: (address) => core.getCircle(address),
+    getCircleForChat: (chatId) => core.getCircleForChat(chatId),
+    getChatForCircle: (circle) => core.getChatForCircle(circle),
+    attachCircleToChat: (input) => core.attachCircleToChat(input),
+    findCirclesForWallet: (wallet) => core.findCirclesForWallet(wallet),
+    getUsernamesForWallets: (wallets) => core.getUsernamesForWallets(wallets),
+    rememberUsername: (userId, username) => core.rememberUsername(userId, username),
+    createLinkNonce: (userId) => core.createLinkNonce(userId),
+    getLinkedWallet: (userId) => core.getLinkedWallet(userId),
+    async getNgnRate() {
+      try {
+        const r = await core.getLiveRates();
+        return { ngnPerUsdc: r.usdc.ngn, asOf: r.usdc.lastUpdatedAt };
+      } catch (e) {
+        log(`CoinGecko rate unavailable: ${e instanceof Error ? e.message : String(e)}`);
+        return null;
+      }
+    },
+    usdcMint: () => core.getConfig().solana.usdcMint.toBase58(),
+  };
+}
