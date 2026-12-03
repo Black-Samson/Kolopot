@@ -31,4 +31,8 @@ pub mod kolopot {
             period_seconds,
         )
     }
+
+    pub fn join_circle(ctx: Context<JoinCircle>) -> Result<()> {
+        instructions::join_circle::handle_join_circle(ctx)
+    }
 }
