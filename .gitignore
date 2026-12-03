@@ -27,3 +27,9 @@ Thumbs.db
 *.log
 coverage/
 .turbo/
+
+# UI reference screenshots (contain personal info, keep local only)
+docs/ui-references/*.png
+docs/ui-references/*.jpg
+# Windows download markers created when copying files into WSL
+*:Zone.Identifier
