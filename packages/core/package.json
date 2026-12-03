@@ -9,9 +9,24 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "sync-idl": "cp ../../target/idl/kolopot.json src/idl/kolopot.json && cp ../../target/types/kolopot.ts src/idl/kolopot.ts",
+    "devnet:setup": "tsx --env-file=../../.env scripts/devnet-setup.ts",
+    "smoke": "tsx --env-file=../../.env scripts/smoke.ts",
+    "check-coingecko": "tsx --env-file=../../.env scripts/check-coingecko.ts"
   },
   "devDependencies": {
-    "typescript": "^5"
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "^1.2.2",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "zod": "^4.6.7"
   }
 }
