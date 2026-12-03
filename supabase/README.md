@@ -10,6 +10,8 @@ and caches. Money state always comes from the Solana program.
 | `circles` | Telegram chat ↔ on-chain circle address |
 | `rate_cache` | Cached CoinGecko responses |
 | `p2p_rates` | Manually entered P2P rates, each with `source` and `observed_at` |
+| `processed_txs` | Transactions already verified and announced in the group (no double announcements) |
+| `faucet_claims` | Devnet test-USDC faucet: last claim per wallet (once per 24 h) |
 
 **Security:** Row Level Security (RLS) is on for every table and there are no policies, so the
 public (publishable / anon) key can read or write nothing. Only the server, using the secret key,
@@ -21,15 +23,16 @@ the server can call, so `check-supabase` can confirm RLS from code.
 1. Open <https://supabase.com/dashboard> and click your project.
 2. In the left sidebar, click **SQL Editor** (the `>_` icon).
 3. Click **+ New query** (or the **+** next to the query tabs) to get an empty editor.
-4. Open `supabase/migrations/0001_init.sql` in your code editor, select everything, copy it,
-   and paste it into the Supabase editor.
+4. Open the migration file in your code editor, select everything, copy it, and paste it into
+   the Supabase editor. Run them in order, one at a time: `0001_init.sql`, then
+   `0002_tx_and_faucet.sql` (processed transactions, faucet claims and `kolopot_claim_faucet()`).
 5. Click **Run** (bottom right), or press Ctrl+Enter.
    - You should see **"Success. No rows returned"**.
    - If Supabase shows a warning dialog about "destructive operations" (it flags `revoke`),
      confirm. The migration doesn't delete any data.
    - If you see an error, nothing was changed (it all runs in one transaction). Copy the
      error text and fix that before trying again.
-6. Optional: click **Table Editor** in the sidebar. You should see the 5 tables, each with no
+6. Optional: click **Table Editor** in the sidebar. You should see the 7 tables, each with no
    "RLS disabled" / "Unrestricted" warning.
 7. Check it from code:
    ```bash
@@ -37,7 +40,7 @@ the server can call, so `check-supabase` can confirm RLS from code.
    ```
    Every line should have a ✓ and it ends with "All good".
 
-The migration is safe to run again: it uses `if not exists` / `create or replace`.
+Each migration is safe to run again: it uses `if not exists` / `create or replace`.
 
 ## Keys
 

@@ -1,4 +1,4 @@
-// Checks that supabase/migrations/0001_init.sql has been applied: all 5 tables exist, the
+// Checks that the migrations in supabase/migrations/ have been applied: all 7 tables exist, the
 // server key can read them, and Row Level Security is ON with no policies on each.
 //
 //   pnpm --filter @kolopot/core check-supabase
@@ -7,7 +7,16 @@
 // Read-only: it counts rows and reads Postgres's catalog; it writes nothing.
 import { getConfig, getSupabase } from "../src/index";
 
-const TABLES = ["users", "link_nonces", "circles", "rate_cache", "p2p_rates"] as const;
+const TABLES = [
+  "users",
+  "link_nonces",
+  "circles",
+  "rate_cache",
+  "p2p_rates",
+  // 0002_tx_and_faucet.sql
+  "processed_txs",
+  "faucet_claims",
+] as const;
 
 async function main() {
   const cfg = getConfig().supabase;
