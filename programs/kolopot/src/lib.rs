@@ -43,4 +43,8 @@ pub mod kolopot {
     pub fn payout(ctx: Context<Payout>) -> Result<()> {
         instructions::payout::handle_payout(ctx)
     }
+
+    pub fn close_circle(ctx: Context<CloseCircle>) -> Result<()> {
+        instructions::close_circle::handle_close_circle(ctx)
+    }
 }
