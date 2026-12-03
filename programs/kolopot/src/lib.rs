@@ -15,4 +15,20 @@ declare_id!("GZdgwNqrftaedYB3rNPXnXU2ivHoTrR874Fpw5aN7bKz");
 #[program]
 pub mod kolopot {
     use super::*;
+
+    pub fn create_circle(
+        ctx: Context<CreateCircle>,
+        circle_id: u64,
+        contribution_amount: u64,
+        max_members: u8,
+        period_seconds: i64,
+    ) -> Result<()> {
+        instructions::create_circle::handle_create_circle(
+            ctx,
+            circle_id,
+            contribution_amount,
+            max_members,
+            period_seconds,
+        )
+    }
 }
