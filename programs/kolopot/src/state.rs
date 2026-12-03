@@ -40,15 +40,20 @@ impl Circle {
         self.members.iter().position(|m| m == key)
     }
 
+    /// Bit for member `index` in `paid_mask`, or None if out of range.
+    pub fn member_bit(index: usize) -> Option<u32> {
+        1u32.checked_shl(u32::try_from(index).ok()?)
+    }
+
     pub fn has_paid(&self, index: usize) -> bool {
-        self.paid_mask & (1u32 << index) != 0
+        Self::member_bit(index).is_some_and(|bit| self.paid_mask & bit != 0)
     }
 
     /// True when every member has paid this round.
     pub fn round_complete(&self) -> bool {
-        let n = self.members.len() as u32;
-        // n <= 20, so the shift cannot overflow.
-        let full_mask = (1u32 << n) - 1;
-        n > 0 && self.paid_mask == full_mask
+        let n = self.members.len();
+        // Mask with the lowest n bits set; n <= 20 so this never fails in practice.
+        let full_mask = Self::member_bit(n).and_then(|b| b.checked_sub(1));
+        n > 0 && full_mask == Some(self.paid_mask)
     }
 }

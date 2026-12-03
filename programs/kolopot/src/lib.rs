@@ -35,4 +35,8 @@ pub mod kolopot {
     pub fn join_circle(ctx: Context<JoinCircle>) -> Result<()> {
         instructions::join_circle::handle_join_circle(ctx)
     }
+
+    pub fn contribute(ctx: Context<Contribute>) -> Result<()> {
+        instructions::contribute::handle_contribute(ctx)
+    }
 }
