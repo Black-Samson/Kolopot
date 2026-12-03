@@ -1,7 +1,4 @@
-import Link from "next/link";
-import { ArrowRight, ShieldCheck } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
+import { ShieldCheck } from "lucide-react";
 
 // Placeholder landing page. The real one is built in Prompt 10.
 export default function Home() {
@@ -15,11 +12,6 @@ export default function Home() {
         Ajo savings circles run from your group chat. The pot sits in a Solana program, not with a
         collector.
       </p>
-      <Button asChild size="lg" className="w-fit">
-        <Link href="/ui-kit">
-          Open the UI practice page <ArrowRight />
-        </Link>
-      </Button>
     </main>
   );
 }
