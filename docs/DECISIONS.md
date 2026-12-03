@@ -47,3 +47,9 @@ Latest stable Anchor is 1.2.2 (pinned with Solana CLI 4.1.2 in Anchor.toml). Its
 - **USDC accounts are created idempotently** in join (member), contribute (member) and payout (recipient, rent paid by whoever releases the pot). The program requires the recipient's account to exist; this way "Release the pot" never fails because of it.
 - **Pot size = contribution × max members.** Once a circle is active, members = max members, so it equals what `payout` sends.
 - **Devnet test circles use a test USDC mint** created by the admin wallet, because devnet USDC only comes from Circle's web faucet. The app itself still uses `NEXT_PUBLIC_USDC_MINT`.
+
+## 2026-12-03 — Rates module (Prompt 5)
+- **One CoinGecko client per process** with a sliding-window limit of 250 requests/min (half the plan's 500), 3 retries with exponential backoff on 429/5xx/network errors, and no retries on other 4xx.
+- **No stale fallback.** If CoinGecko fails after the cache has expired, the call throws; the UI says the rate is unavailable rather than showing an old rate as current.
+- **History is returned exactly as CoinGecko sends it** (nulls dropped, sorted). For `{ days }` we pass `interval=daily`; for `{ from, to }` CoinGecko picks the granularity (daily for windows over 90 days). Range cache keys are rounded to the UTC day.
+- **Checked 3 Dec 2026 with the Pro key** (`check-coingecko`): days=365 runs 4 Dec 2025 ₦1,447.22 → 3 Dec 2026 ₦1,355.52 (−6.34% ₦ per USDC: the naira strengthened). days=max starts 4 Oct 2018 at ₦356.96 (+279.74% to today). 2023-01-01 → today: ₦447.38 → ₦1,355.52 (+202.99%). The window decides the story, so the value card must let the user pick it and describe it from the numbers.
