@@ -42,3 +42,10 @@ pub struct PaidOut {
 pub struct CircleCompleted {
     pub circle: Pubkey,
 }
+
+#[event]
+pub struct CircleClosed {
+    pub circle: Pubkey,
+    /// Stray tokens sent from the vault to the admin before closing (usually 0).
+    pub swept_amount: u64,
+}

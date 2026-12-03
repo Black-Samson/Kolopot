@@ -16,16 +16,14 @@ pub enum KolopotError {
     AlreadyPaidThisRound,
     #[msg("Not every member has paid for the current round yet")]
     RoundNotComplete,
-    #[msg("This circle has not completed all of its rounds yet")]
-    CircleNotCompleted,
+    #[msg("A circle can only be closed before it starts or after every round is paid out")]
+    CircleNotClosable,
     #[msg("A circle must have between 2 and 20 members")]
     InvalidMemberCount,
     #[msg("Contribution amount must be greater than zero and the pot must fit in a u64")]
     InvalidAmount,
     #[msg("Round period must be greater than zero seconds")]
     InvalidPeriod,
-    #[msg("The vault still holds tokens")]
-    VaultNotEmpty,
     #[msg("The payout account does not belong to this round's recipient")]
     WrongRecipient,
     #[msg("Arithmetic overflow")]
