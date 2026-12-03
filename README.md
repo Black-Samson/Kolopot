@@ -41,6 +41,13 @@ pnpm install
 pnpm anchor-test   # builds the program and runs tests/ on a local validator
 ```
 
+### Try the Telegram bot locally
+No deployment needed: the bot runs on your computer with long polling.
+```bash
+pnpm --filter @kolopot/bot dev
+```
+Commands and details: `packages/bot/README.md`.
+
 ## Repo structure
 ```
 programs/kolopot   Anchor program (Rust)
