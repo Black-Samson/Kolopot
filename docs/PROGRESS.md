@@ -16,3 +16,10 @@ Claude Code appends to this file at the end of each session (see "End-of-session
 - **Prompt 6, Supabase and wallet linking:** migration `0001_init.sql` creates 5 tables with RLS on and no policies, applied in the dashboard. `check-supabase` confirms it. Wallet linking uses single-use 10-minute nonces and ed25519 signature checks.
 - Core unit tests (vitest) pass: format, config, circles, CoinGecko client, cache, rates, linking.
 - Next step: Prompt 7 (Telegram bot), plus a local long-polling dev mode for testing in a real group.
+
+## 2026-12-03 — Prompt 7: Telegram bot
+- `packages/bot`: `/start`, `/help`, `/newcircle`, `/join`, `/pay`, `/status`, plus notifiers (contribution, round complete, payout, reminder). 61 unit tests pass, including handler tests against a fake Telegram API.
+- `packages/core/src/chats.ts`: chat ↔ circle mapping, wallet → username, circles for a wallet, chat for a circle.
+- Local testing: `pnpm --filter @kolopot/bot dev` (long polling, no deployment) with dev-only `/devattach`. Checked: it starts, registers the command menu, and `/status` for the devnet test circle `G1JTiPLjcm3qCLLwKQVzaakiyaS43MAZGhxNJaGonZvt` renders from real chain + CoinGecko data.
+- Links point at `NEXT_PUBLIC_WEB_URL`; the pages don't exist yet (Prompt 8).
+- Next step: Prompt 8 (web pages, webhook, Solana Pay).

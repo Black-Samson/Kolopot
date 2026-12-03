@@ -62,3 +62,15 @@ Latest stable Anchor is 1.2.2 (pinned with Solana CLI 4.1.2 in Anchor.toml). Its
 - **Linking order:** validate input → nonce exists / unused / unexpired → verify signature → wallet not owned by another user → consume nonce with one conditional `UPDATE … WHERE used_at IS NULL AND expires_at > now` (so two requests at once can't both use it) → upsert the user. A bad signature doesn't burn the nonce, so the real owner can retry with the same link.
 - **A user can re-link** (the new wallet replaces the old). A wallet linked to another Telegram user is refused (`wallet_taken`). The signed message contains only the nonce.
 - **Linking has no in-memory fallback:** on Vercel the nonce is made in one invocation and checked in another, so it needs Supabase.
+
+## 2026-12-03 — Telegram bot (Prompt 7)
+- **`createBot(core, { config })` takes a `BotCore` interface,** not the core module itself. The real one (`createCore()`) is a thin wrapper over `@kolopot/core`; tests pass fakes, and the bot can't reach Solana or Supabase any other way.
+- **Every handler runs in a grammY error boundary.** `bot.catch` only works for long polling; `handleUpdate` (which the webhook uses) rethrows, which would make the route return 500 and Telegram resend the update. The boundary logs with the token redacted and replies "Sorry, something went wrong".
+- **Chat ↔ circle lives in core's `chats.ts`** (Supabase `circles` table). A group's circle is the most recently attached one. `/newcircle` is refused while that circle is Open or Active.
+- **Usernames:** the bot keeps `users.telegram_username` up to date when a *linked* user sends a command (update-only, so people who never linked aren't stored). Unlinked members show as a short wallet.
+- **`/join` sends the link in a private chat.** A bot can only message people who started it, so on a 403 the group gets a `t.me/<bot>?start=join_<chat>` button that sends the join link once they press Start.
+- **`/newcircle` links carry `chat`, `by` and `wallet` as plain query parameters.** They're only a starting point: the Prompt 8 confirm route must check on-chain that the circle exists and its admin is `by`'s linked wallet, and that `by` is a member of `chat` (getChatMember), before storing the mapping. Otherwise anyone could attach a circle to any group.
+- **₦ values are never invented.** If CoinGecko fails, messages say "₦ value unavailable right now" and drop the attribution line. Whenever a ₦ value is shown, "₦ rate as of … · Data provided by CoinGecko" (linked) is under it.
+- **Circles on a mint other than `NEXT_PUBLIC_USDC_MINT` are labelled** "Test circle: devnet test tokens, not real USDC" (the devnet:setup circle uses a test mint).
+- **Local dev uses long polling** (`pnpm --filter @kolopot/bot dev`) with the dev-only `/devattach <circle>` (group admins only). It's never registered in the webhook. Telegram refuses URL buttons that point at `localhost`, so with a local `NEXT_PUBLIC_WEB_URL` the links go in the message text.
+- `TELEGRAM_BOT_USERNAME` isn't needed by the bot (grammY reads its own username from `getMe`); it stays in `.env.example` for the web app.
