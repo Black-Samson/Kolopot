@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   attachCircleToChat,
+  getChatForCircle,
   createMemoryChatStore,
   getCircleForChat,
   getUsernamesForWallets,
@@ -25,6 +26,8 @@ describe("chat ↔ circle mapping", () => {
     const row = await getCircleForChat(-100123, { store });
     expect(row?.circle).toBe(CIRCLE_B);
     expect(row?.name).toBe("New");
+    expect((await getChatForCircle(CIRCLE_A, { store }))?.chatId).toBe(-100999);
+    expect(await getChatForCircle("11111111111111111111111111111111", { store })).toBeNull();
   });
 
   it("rejects a bad circle address", async () => {

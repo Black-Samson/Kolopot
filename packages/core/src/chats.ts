@@ -24,6 +24,8 @@ export interface ChatStore {
   attach(row: Omit<ChatCircle, "createdAt">, now: Date): Promise<void>;
   /** Most recently attached circle for the chat, or null. */
   latestForChat(chatId: number): Promise<ChatCircle | null>;
+  /** The mapping row for this circle, or null. */
+  byCircle(circle: string): Promise<ChatCircle | null>;
   /** All circles we know about (newest first, capped). */
   listAll(limit: number): Promise<ChatCircle[]>;
   /** wallet -> username (without "@") for linked users that have one. */
@@ -45,6 +47,9 @@ export function createMemoryChatStore(
     },
     async latestForChat(chatId) {
       return [...circles.values()].filter((c) => c.chatId === chatId).sort(newestFirst)[0] ?? null;
+    },
+    async byCircle(circle) {
+      return circles.get(circle) ?? null;
     },
     async listAll(limit) {
       return [...circles.values()].sort(newestFirst).slice(0, limit);
@@ -101,6 +106,11 @@ export function createSupabaseChatStore(db: SupabaseClient): ChatStore {
         .order("created_at", { ascending: false })
         .limit(1)
         .maybeSingle();
+      if (error) fail("circles read", error.message);
+      return data ? toChatCircle(CircleRow.parse(data)) : null;
+    },
+    async byCircle(circle) {
+      const { data, error } = await db.from("circles").select(cols).eq("circle_pubkey", circle).maybeSingle();
       if (error) fail("circles read", error.message);
       return data ? toChatCircle(CircleRow.parse(data)) : null;
     },
@@ -184,6 +194,11 @@ export async function attachCircleToChat(
 /** The circle this group chat uses (the most recently attached one), or null. */
 export async function getCircleForChat(chatId: number, opts: ChatOptions = {}): Promise<ChatCircle | null> {
   return (opts.store ?? getDefaultStore()).latestForChat(ChatId.parse(chatId));
+}
+
+/** The chat a circle belongs to, or null if it isn't attached to one. */
+export async function getChatForCircle(circle: string, opts: ChatOptions = {}): Promise<ChatCircle | null> {
+  return (opts.store ?? getDefaultStore()).byCircle(CircleAddress.parse(circle));
 }
 
 /** wallet -> chat username (no "@") for linked users who have a username. */
