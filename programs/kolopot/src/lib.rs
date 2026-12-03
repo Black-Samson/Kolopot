@@ -39,4 +39,8 @@ pub mod kolopot {
     pub fn contribute(ctx: Context<Contribute>) -> Result<()> {
         instructions::contribute::handle_contribute(ctx)
     }
+
+    pub fn payout(ctx: Context<Payout>) -> Result<()> {
+        instructions::payout::handle_payout(ctx)
+    }
 }
