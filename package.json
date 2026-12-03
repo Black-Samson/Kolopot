@@ -4,7 +4,18 @@
   "scripts": {
     "dev": "pnpm --filter @kolopot/web dev",
     "build": "pnpm --filter @kolopot/web build",
-    "lint": "pnpm --filter @kolopot/web lint"
+    "lint": "pnpm --filter @kolopot/web lint",
+    "anchor-test": "anchor test --provider.cluster localnet --validator legacy"
+  },
+  "devDependencies": {
+    "@anchor-lang/core": "^1.2.2",
+    "@types/bn.js": "^5.1.0",
+    "@types/chai": "^4.3.0",
+    "@types/mocha": "^9.0.0",
+    "chai": "^4.3.4",
+    "mocha": "^9.0.3",
+    "ts-mocha": "^10.0.0",
+    "typescript": "^5.7.3"
   },
   "packageManager": "pnpm@10.28.0"
 }
