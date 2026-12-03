@@ -7,3 +7,4 @@ export * from "./coingecko";
 export * from "./cache";
 export * from "./rates";
 export * from "./linking";
+export * from "./chats";
