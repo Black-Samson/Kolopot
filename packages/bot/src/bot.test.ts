@@ -1,0 +1,295 @@
+// Runs real updates through the bot with Telegram's API replaced by a recorder and a fake core.
+import { describe, expect, it } from "vitest";
+import type { ChatCircle, CircleView } from "@kolopot/core";
+import type { Bot } from "grammy";
+import type { Update } from "grammy/types";
+
+type UserFromGetMe = Bot["botInfo"];
+import { createBot } from "./bot";
+import type { BotCore } from "./core";
+import { activeCircle, CIRCLE, RATE, USDC, W } from "./test/fixtures";
+
+const GROUP = -100555;
+const ADA = 11;
+const FAKE_TOKEN = "123456:" + "A".repeat(35);
+const ME: UserFromGetMe = {
+  id: 123456,
+  is_bot: true,
+  first_name: "Kolopot",
+  username: "kolopot_test_bot",
+  can_join_groups: true,
+  can_read_all_group_messages: false,
+  supports_inline_queries: false,
+  can_connect_to_business: false,
+  has_main_web_app: false,
+  has_topics_enabled: false,
+  allows_users_to_create_topics: false,
+} as UserFromGetMe;
+
+interface Setup {
+  circle?: CircleView | null;
+  chatRow?: ChatCircle | null;
+  wallets?: Record<number, string>;
+  dmBlocked?: boolean;
+  chatAdmin?: boolean;
+  webUrl?: string;
+  devTools?: boolean;
+}
+
+function setup(s: Setup = {}) {
+  const sent: Array<{ chatId: number; text: string; buttons: string[] }> = [];
+  const attached: unknown[] = [];
+  const logs: string[] = [];
+  const row: ChatCircle | null =
+    s.chatRow === undefined ? { circle: CIRCLE, chatId: GROUP, name: "Friends", createdBy: ADA, createdAt: new Date() } : s.chatRow;
+  const circle = s.circle === undefined ? activeCircle() : s.circle;
+
+  const core: BotCore = {
+    getCircle: async () => circle,
+    getCircleForChat: async (chatId) => (row && row.chatId === chatId ? row : null),
+    getChatForCircle: async () => row,
+    attachCircleToChat: async (input) => {
+      attached.push(input);
+    },
+    findCirclesForWallet: async (wallet) =>
+      row && circle && circle.members.some((m) => m.wallet === wallet) ? [{ chat: row, circle }] : [],
+    getUsernamesForWallets: async () => new Map([[W.chi, "chi"]]),
+    rememberUsername: async () => {},
+    createLinkNonce: async () => ({ nonce: "NONCE123", expiresAt: new Date() }),
+    getLinkedWallet: async (id) => s.wallets?.[id] ?? null,
+    getNgnRate: async () => RATE,
+    usdcMint: () => USDC,
+  };
+
+  const bot = createBot(core, {
+    config: { token: FAKE_TOKEN, webUrl: s.webUrl ?? "https://kolopot.example" },
+    devTools: s.devTools,
+    log: (m) => logs.push(m),
+  });
+  bot.botInfo = ME;
+  bot.api.config.use(async (_prev, method, payload) => {
+    const p = payload as Record<string, unknown>;
+    if (method === "sendMessage") {
+      const chatId = Number(p.chat_id);
+      if (s.dmBlocked && chatId > 0) {
+        return { ok: false, error_code: 403, description: "Forbidden: bot can't initiate conversation with a user" } as never;
+      }
+      const kb = (p.reply_markup as { inline_keyboard?: Array<Array<{ text: string; url: string }>> } | undefined)
+        ?.inline_keyboard;
+      sent.push({ chatId, text: String(p.text), buttons: (kb ?? []).flat().map((b) => `${b.text} -> ${b.url}`) });
+      return { ok: true, result: { message_id: sent.length, date: 0, chat: { id: chatId, type: "private" } } } as never;
+    }
+    if (method === "getChatMember") {
+      return { ok: true, result: { status: s.chatAdmin ? "administrator" : "member", user: { id: ADA } } } as never;
+    }
+    throw new Error(`unexpected API call ${method}`);
+  });
+
+  let updateId = 1;
+  const send = (text: string, chat: "group" | "private" = "group", from = ADA) => {
+    const chatObj = chat === "group" ? { id: GROUP, type: "supergroup", title: "Test" } : { id: from, type: "private", first_name: "Ada" };
+    const entityLen = text.split(" ")[0]!.length;
+    const update = {
+      update_id: updateId++,
+      message: {
+        message_id: updateId,
+        date: 0,
+        chat: chatObj,
+        from: { id: from, is_bot: false, first_name: "Ada", username: "ada" },
+        text,
+        entities: text.startsWith("/") ? [{ type: "bot_command", offset: 0, length: entityLen }] : [],
+      },
+    } as unknown as Update;
+    return bot.handleUpdate(update);
+  };
+
+  return { bot, send, sent, attached, logs };
+}
+
+describe("/start", () => {
+  it("DMs a link-wallet button with a fresh nonce", async () => {
+    const t = setup();
+    await t.send("/start", "private");
+    expect(t.sent[0]?.text).toContain("<b>Step 1:</b> link your wallet");
+    expect(t.sent[0]?.buttons).toEqual(["Link your wallet -> https://kolopot.example/link?nonce=NONCE123"]);
+  });
+
+  it("puts links in the text when the web URL is localhost", async () => {
+    const t = setup({ webUrl: "http://localhost:3000" });
+    await t.send("/start", "private");
+    expect(t.sent[0]?.buttons).toEqual([]);
+    expect(t.sent[0]?.text).toContain("👉 Link your wallet: http://localhost:3000/link?nonce=NONCE123");
+  });
+});
+
+describe("/status", () => {
+  it("shows the chat's circle from the chain", async () => {
+    const t = setup();
+    await t.send("/status");
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0]?.chatId).toBe(GROUP);
+    expect(t.sent[0]?.text).toContain("Round <b>2 of 3</b>");
+    expect(t.sent[0]?.text).toContain("Waiting on: @chi");
+    expect(t.sent[0]?.buttons).toEqual([`Open the dashboard -> https://kolopot.example/c/${CIRCLE}`]);
+  });
+
+  it("explains how to start when the chat has no circle", async () => {
+    const t = setup({ chatRow: null });
+    await t.send("/status");
+    expect(t.sent[0]?.text).toContain("doesn't have a circle yet");
+  });
+
+  it("answers politely and logs (without the token) when something breaks", async () => {
+    const t = setup();
+    t.bot.api.config.use(async (prev, method, payload, signal) => {
+      if (method === "sendMessage" && t.sent.length === 0 && !(payload as { text: string }).text.startsWith("Sorry")) {
+        t.sent.push({ chatId: 0, text: "(dropped)", buttons: [] });
+        throw new Error(`boom https://api.telegram.org/bot${FAKE_TOKEN}/sendMessage`);
+      }
+      return prev(method, payload, signal);
+    });
+    await t.send("/status");
+    expect(t.sent.at(-1)?.text).toContain("Sorry, something went wrong");
+    expect(t.logs.join("\n")).toContain("boom");
+    expect(t.logs.join("\n")).not.toContain("A".repeat(35));
+  });
+});
+
+describe("/newcircle", () => {
+  it("needs a linked wallet", async () => {
+    const t = setup({ chatRow: null });
+    await t.send("/newcircle Friends 10 3 weekly");
+    expect(t.sent[0]?.text).toContain("link your wallet first");
+  });
+
+  it("refuses while another circle is running in the group", async () => {
+    const t = setup({ wallets: { [ADA]: W.ada } });
+    await t.send("/newcircle Friends 10 3 weekly");
+    expect(t.sent[0]?.text).toContain("already has a circle running");
+  });
+
+  it("replies with a create button carrying the parameters", async () => {
+    const t = setup({ chatRow: null, wallets: { [ADA]: W.ada } });
+    await t.send("/newcircle Friends 10 3 weekly");
+    expect(t.sent[0]?.text).toContain("New circle: <b>Friends</b>");
+    const url = new URL(t.sent[0]!.buttons[0]!.split(" -> ")[1]!);
+    expect(url.pathname).toBe("/create");
+    expect(url.searchParams.get("amount")).toBe("10000000");
+    expect(url.searchParams.get("chat")).toBe(String(GROUP));
+    expect(url.searchParams.get("wallet")).toBe(W.ada);
+  });
+
+  it("shows usage for bad input", async () => {
+    const t = setup({ wallets: { [ADA]: W.ada } });
+    await t.send("/newcircle Friends 10 3 daily");
+    expect(t.sent[0]?.text).toContain("&quot;weekly&quot; or &quot;monthly&quot;");
+  });
+
+  it("only works in groups", async () => {
+    const t = setup();
+    await t.send("/newcircle Friends 10 3 weekly", "private");
+    expect(t.sent[0]?.text).toContain("use this command in your group");
+  });
+});
+
+describe("/join", () => {
+  const open = activeCircle({
+    status: "open",
+    members: [{ wallet: W.ada, slot: 0, paid: false, received: false, isNextRecipient: false }],
+    seatsLeft: 2,
+    waitingOn: [],
+    nextRecipient: null,
+  });
+
+  it("DMs the join link and confirms in the group", async () => {
+    const t = setup({ circle: open, wallets: { [ADA]: W.bayo } });
+    await t.send("/join");
+    expect(t.sent[0]?.chatId).toBe(ADA);
+    expect(t.sent[0]?.buttons).toEqual([`Join the circle -> https://kolopot.example/c/${CIRCLE}/join`]);
+    expect(t.sent[1]?.chatId).toBe(GROUP);
+    expect(t.sent[1]?.text).toContain("sent you a private message");
+  });
+
+  it("sends the link-wallet step first if not linked", async () => {
+    const t = setup({ circle: open });
+    await t.send("/join");
+    expect(t.sent[0]?.text).toContain("Before you can join, link your wallet");
+  });
+
+  it("asks the user to open a DM when the bot can't message them", async () => {
+    const t = setup({ circle: open, wallets: { [ADA]: W.bayo }, dmBlocked: true });
+    await t.send("/join");
+    expect(t.sent[0]?.chatId).toBe(GROUP);
+    expect(t.sent[0]?.buttons).toEqual([`Get my join link -> https://t.me/kolopot_test_bot?start=join_${GROUP}`]);
+  });
+
+  it("the deep link from the group sends the join link in DM", async () => {
+    const t = setup({ circle: open, wallets: { [ADA]: W.bayo } });
+    await t.send(`/start join_${GROUP}`, "private");
+    expect(t.sent[0]?.buttons[0]).toContain("/join");
+  });
+
+  it("says when the circle is full", async () => {
+    const t = setup({ wallets: { [ADA]: "SomeoneNew1111111111111111111111111111111111" } });
+    await t.send("/join");
+    expect(t.sent[0]?.text).toContain("is full");
+  });
+});
+
+describe("/pay", () => {
+  it("gives the unpaid member a pay button with USDC and ₦", async () => {
+    const t = setup({ wallets: { [ADA]: W.chi } });
+    await t.send("/pay");
+    expect(t.sent[0]?.text).toContain("Your share: 10.00 USDC (≈ ₦13,555.20)");
+    expect(t.sent[0]?.text).toContain("CoinGecko");
+    expect(t.sent[0]?.buttons).toEqual([`Pay my share -> https://kolopot.example/c/${CIRCLE}/pay`]);
+  });
+
+  it("tells a member who already paid", async () => {
+    const t = setup({ wallets: { [ADA]: W.ada } });
+    await t.send("/pay");
+    expect(t.sent[0]?.text).toContain("already paid round 2");
+  });
+
+  it("works in DM by finding the user's circles", async () => {
+    const t = setup({ wallets: { [ADA]: W.chi } });
+    await t.send("/pay", "private");
+    expect(t.sent[0]?.chatId).toBe(ADA);
+    expect(t.sent[0]?.buttons[0]).toContain("/pay");
+  });
+
+  it("says when the user isn't a member", async () => {
+    const t = setup({ wallets: { [ADA]: "SomeoneNew1111111111111111111111111111111111" } });
+    await t.send("/pay");
+    expect(t.sent[0]?.text).toContain("not a member");
+  });
+});
+
+describe("/devattach", () => {
+  it("doesn't exist unless dev tools are on", async () => {
+    const t = setup({ chatAdmin: true });
+    await t.send(`/devattach ${CIRCLE}`);
+    expect(t.sent).toHaveLength(0);
+    expect(t.attached).toHaveLength(0);
+  });
+
+  it("is limited to group admins", async () => {
+    const t = setup({ devTools: true, chatAdmin: false });
+    await t.send(`/devattach ${CIRCLE}`);
+    expect(t.sent[0]?.text).toContain("Only a group admin");
+    expect(t.attached).toHaveLength(0);
+  });
+
+  it("attaches a circle that exists on chain", async () => {
+    const t = setup({ devTools: true, chatAdmin: true });
+    await t.send(`/devattach ${CIRCLE} Devnet Test`);
+    expect(t.attached).toEqual([{ circle: CIRCLE, chatId: GROUP, name: "Devnet Test", createdBy: ADA }]);
+    expect(t.sent[0]?.text).toContain("Attached <b>Devnet Test</b>");
+  });
+
+  it("refuses an address with no circle", async () => {
+    const t = setup({ devTools: true, chatAdmin: true, circle: null });
+    await t.send(`/devattach ${CIRCLE}`);
+    expect(t.sent[0]?.text).toContain("couldn't find");
+  });
+});
