@@ -10,7 +10,7 @@ Everyone pays into a pot that no single person controls. Each round, the full po
 ## Live links
 - Web app: _TBD_
 - Telegram bot: _TBD_
-- Program ID (devnet): _TBD_
+- Program ID (devnet): [`GZdgwNqrftaedYB3rNPXnXU2ivHoTrR874Fpw5aN7bKz`](https://explorer.solana.com/address/GZdgwNqrftaedYB3rNPXnXU2ivHoTrR874Fpw5aN7bKz?cluster=devnet)
 - Demo video (≤ 3 min): _TBD_
 
 ## The problem
@@ -33,6 +33,13 @@ Naira rates come from CoinGecko (official-side rate). P2P rates are only shown w
 
 ## Setup
 See `docs/SETUP.md` (full steps added as the build progresses).
+
+### Program tests
+Inside WSL, with the Solana CLI on your `PATH`:
+```bash
+pnpm install
+pnpm anchor-test   # builds the program and runs tests/ on a local validator
+```
 
 ## Repo structure
 ```
