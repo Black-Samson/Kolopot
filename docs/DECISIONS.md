@@ -25,3 +25,13 @@ No penalties, collateral or custom payout order in v1. A missed payment blocks t
 
 ## 2026-12-03 — Anchor 1.2.2 with `@anchor-lang/core`
 Latest stable Anchor is 1.2.2 (pinned with Solana CLI 4.1.2 in Anchor.toml). Its TS client is `@anchor-lang/core`, the renamed successor to `@coral-xyz/anchor`, which stopped at 0.3x. We use the client that matches the program's Anchor version instead of mixing a 0.3x client with a 1.x program. It still depends on `@solana/web3.js` 1.x (checked: `^1.69.1`), so the rest of the stack is unchanged. Tests use the mocha TS template (Anchor 1.x defaults to Rust LiteSVM tests). `pnpm anchor-test` runs against a local validator (`--validator legacy`, i.e. `solana-test-validator`, which ships with the Solana CLI; Anchor 1.x defaults to surfpool, which would be an extra install); deploying to devnet is a separate, deliberate step.
+
+## 2026-12-03 — Program v1 details not covered by CLAUDE.md
+- **Mint is an account passed to `create_circle`, not hardcoded.** Local tests can't mint real devnet USDC, so tests create their own 6-decimal mint. The app always passes devnet USDC; the circle stores the mint and every later instruction checks it (`has_one = mint`).
+- **Classic SPL Token program only** (devnet USDC uses it). Token-2022 isn't accepted.
+- **`circle_id` is chosen by the caller.** Together with the admin's key it makes the circle's address, so one admin can run many circles.
+- **The circle account is allocated for 20 members up front.** Joining never needs a resize, and joiners pay no rent; the admin pays it once and gets it back on `close_circle`.
+- **`payout` accepts any token account of the circle's mint owned by `members[current_round]`** (not only their associated token account). Wrong owner or wrong mint fails with `WrongRecipient`. The account must already exist; a member who contributed already has one.
+- **`create_circle` rejects** `contribution_amount * max_members` overflowing u64 (`InvalidAmount`) and `period_seconds <= 0` (extra error `InvalidPeriod`). Extra errors: `CircleNotActive` (contribute/payout before the circle is full or after it ends) and `MathOverflow`.
+- **`period_seconds` and `round_start_ts` are not enforced on-chain** in v1. They're stored for reminders and the UI; a late payment still blocks the round, as planned.
+- **Known gap:** anyone can send tokens straight to a vault. Payout only pays exactly `amount × members`, so extra tokens stay behind and `close_circle` then fails with `VaultNotEmpty`. A circle that never fills also can't be closed (only `Completed` circles can). Both are rent-only losses for the admin; no member funds are at risk.
