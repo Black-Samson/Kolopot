@@ -39,3 +39,11 @@ Latest stable Anchor is 1.2.2 (pinned with Solana CLI 4.1.2 in Anchor.toml). Its
 - **`close_circle` works when the circle is `Open` or `Completed`**, never `Active`. An admin can cancel a circle that hasn't filled, even if some members joined: `contribute` only works once a circle is `Active`, so no member money can be in the vault. Rent for the circle and vault goes back to the admin.
 - **Stray tokens are swept to the admin.** Anyone can send tokens straight to a vault; `payout` only pays exactly `amount × members`, so extras would stay behind and the token program refuses to close a non-empty account. `close_circle` first sends whatever is left to the admin's token account for the mint (`admin_token_account`, which must exist — clients prepend an idempotent create-ATA instruction), then closes the vault.
 - Errors: `CircleNotCompleted` is renamed `CircleNotClosable` (the old name would be wrong now), and `VaultNotEmpty` is removed (it can no longer happen). New event `CircleClosed { circle, swept_amount }`.
+
+## 2026-12-03 — packages/core (Prompt 4)
+- **IDL is copied into `packages/core/src/idl/`** and committed. `target/` is gitignored, and Vercel can't run `anchor build`. Refresh with `pnpm --filter @kolopot/core sync-idl`.
+- **`BN` is imported from `bn.js`, not `@anchor-lang/core`.** The Anchor client's CommonJS build doesn't expose `BN` as a named ESM export, so `import { BN } from "@anchor-lang/core"` fails under Node ESM (tsx). Same class, direct import.
+- **Builders return legacy `Transaction`s** with a recent blockhash and the user as fee payer. Wallet adapter and Solana Pay both accept them; no lookup tables are needed for 2 instructions.
+- **USDC accounts are created idempotently** in join (member), contribute (member) and payout (recipient, rent paid by whoever releases the pot). The program requires the recipient's account to exist; this way "Release the pot" never fails because of it.
+- **Pot size = contribution × max members.** Once a circle is active, members = max members, so it equals what `payout` sends.
+- **Devnet test circles use a test USDC mint** created by the admin wallet, because devnet USDC only comes from Circle's web faucet. The app itself still uses `NEXT_PUBLIC_USDC_MINT`.
