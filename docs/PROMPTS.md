@@ -97,7 +97,7 @@ Run `anchor test` until everything passes. Fix bugs in the program if tests expo
 ## Prompt 4 — Core package: chain reads + transaction builders
 
 ```
-Read CLAUDE.md. Build packages/core (TypeScript, no Telegram imports). Use the IDL from target/idl and @coral-xyz/anchor.
+Read CLAUDE.md. Build packages/core (TypeScript, no Telegram imports). Use the IDL from target/idl and @anchor-lang/core.
 
 Modules:
 - config.ts: Zod-validated env (RPC URL, program ID, USDC mint, CoinGecko base URL + header name + key, Supabase URL + service key). Server-only.

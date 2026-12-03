@@ -22,3 +22,6 @@ Payments, pot size, rounds and payout order are read from the program. Supabase 
 
 ## 2026-12-02 — Devnet, USDC only, simple rules in v1
 No penalties, collateral or custom payout order in v1. A missed payment blocks the round and the bot names who it's waiting on.
+
+## 2026-12-03 — Anchor 1.2.2 with `@anchor-lang/core`
+Latest stable Anchor is 1.2.2 (pinned with Solana CLI 4.1.2 in Anchor.toml). Its TS client is `@anchor-lang/core`, the renamed successor to `@coral-xyz/anchor`, which stopped at 0.3x. We use the client that matches the program's Anchor version instead of mixing a 0.3x client with a 1.x program. It still depends on `@solana/web3.js` 1.x (checked: `^1.69.1`), so the rest of the stack is unchanged. Tests use the mocha TS template (Anchor 1.x defaults to Rust LiteSVM tests). `pnpm anchor-test` runs against a local validator (`--validator legacy`, i.e. `solana-test-validator`, which ships with the Solana CLI; Anchor 1.x defaults to surfpool, which would be an extra install); deploying to devnet is a separate, deliberate step.

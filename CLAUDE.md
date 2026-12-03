@@ -49,8 +49,8 @@ Rules:
 
 ## Tech stack (decided)
 
-- Solana: Anchor (latest stable, pin the version in Anchor.toml), **devnet only**.
-- TS Solana client: `@coral-xyz/anchor` + `@solana/web3.js` 1.x + `@solana/spl-token` (for compatibility with the Anchor client).
+- Solana: Anchor 1.2.2 + Solana CLI 4.1.2 (pinned in Anchor.toml `[toolchain]`), **devnet only**.
+- TS Solana client: `@anchor-lang/core` (Anchor 1.x's client, successor to `@coral-xyz/anchor`) + `@solana/web3.js` 1.x + `@solana/spl-token` (for compatibility with the Anchor client).
 - Web: Next.js 16 (App Router) + TypeScript + Tailwind v4, `@solana/wallet-adapter-react` (Phantom, Solflare), `@solana/pay`. **`apps/web` already exists** (package `@kolopot/web`, `src/` dir, alias `@/*`). Next 16 has breaking changes: read `apps/web/AGENTS.md` and the docs in `node_modules/next/dist/docs/` before writing Next code.
 - UI (installed; tool explanations live in Odefunso's separate `hackathon-ui-starter` repo, UI-GUIDE.md): shadcn/ui (Radix base, components in `apps/web/src/components/ui/`), Lucide icons, Sonner toasts (`<Toaster />` already in the root layout), Recharts for the value chart, Motion for 1–2 key moments only (paid tick, payout celebration). **No other UI libraries without asking.** Colours only via the tokens in `apps/web/src/app/globals.css`, never hex codes in components. Every transaction uses `toast.promise`. Add shadcn components with `pnpm dlx shadcn@latest add <name>` from `apps/web`.
 - Bot: grammY (TypeScript), webhook mode.
