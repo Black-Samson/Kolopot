@@ -177,7 +177,7 @@ Messages: short, plain English, friendly, no crypto jargon ("pot", "round", "you
 ## Prompt 8 — Next.js app: webhook, link, create, join, pay
 
 ```
-Read CLAUDE.md, apps/web/AGENTS.md and docs/UI-GUIDE.md. apps/web already exists (Next.js 16, Tailwind v4, shadcn/ui, Sonner, Lucide). Build on it — mobile-first. Server code uses @kolopot/core and @kolopot/bot. Use the existing shadcn components and toast.promise for every transaction.
+Read CLAUDE.md and apps/web/AGENTS.md. apps/web already exists (Next.js 16, Tailwind v4, shadcn/ui, Sonner, Lucide). Build on it — mobile-first. Server code uses @kolopot/core and @kolopot/bot. Use the existing shadcn components and toast.promise for every transaction.
 
 API routes:
 - POST /api/telegram — grammY webhook handler, verified with Telegram's secret_token header.
@@ -214,10 +214,17 @@ Server-render it so the page is fast on mobile. Commit.
 
 ## Prompt 10 — UI design pass (use your references)
 
-Before running this: (1) put your UI references (screenshots or links) in `docs/ui-references/`, (2) run the UI UX Pro Max prompt from `docs/UI-GUIDE.md` section 7 and apply the palette you like to `globals.css`, (3) fill in the brackets below.
+Before running this: (1) put your UI references (screenshots or links) in `docs/ui-references/`, (2) run the UI UX Pro Max prompt below and apply the palette you like to `apps/web/src/app/globals.css`, (3) fill in the brackets in the design-pass prompt.
+
+UI UX Pro Max prompt (run first, on its own):
+```
+/ui-ux-pro-max Recommend a design system for Kolopot: a mobile-first fintech web app for Ajo savings circles used by market traders in Lagos, opened from Telegram on Android phones. Feel: warm, trustworthy, calm — not a crypto dashboard. Stack: Next.js + Tailwind v4 + shadcn/ui. Give me: colour palette (as OKLCH values for the globals.css tokens: primary, accent, success, warning, muted, background), font pairing, radius, spacing, and 5 UX rules for payment screens. Don't edit any files yet.
+```
+
+Design-pass prompt:
 
 ```
-Read CLAUDE.md and docs/UI-GUIDE.md. Do a design pass on every page in apps/web using the references in docs/ui-references/ and the tokens already in globals.css:
+Read CLAUDE.md. Do a design pass on every page in apps/web using the references in docs/ui-references/ and the tokens already in globals.css:
 [DESCRIBE WHAT YOU LIKE: e.g. "the colour palette and card style from ref-1.png, the big-number balance header from ref-2.png, the member list from ref-3"]
 
 Brand: name "Kolopot". Feel: warm, trustworthy, fintech — not a crypto dashboard. Big numbers, few words, clear "paid / waiting / your turn" states, generous tap targets, works at 360px wide. 
