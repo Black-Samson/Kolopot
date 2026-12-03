@@ -1,2 +1,47 @@
 # supabase
-SQL migrations (Prompt 6). Apply them in the Supabase SQL editor.
+
+SQL migrations. Supabase only stores mappings (Telegram ↔ wallet, chat ↔ circle), link nonces
+and caches. Money state always comes from the Solana program.
+
+| Table | What it holds |
+|---|---|
+| `users` | Telegram user id ↔ linked wallet (a wallet belongs to one user only) |
+| `link_nonces` | Single-use, 10-minute codes for wallet linking |
+| `circles` | Telegram chat ↔ on-chain circle address |
+| `rate_cache` | Cached CoinGecko responses |
+| `p2p_rates` | Manually entered P2P rates, each with `source` and `observed_at` |
+
+**Security:** Row Level Security (RLS) is on for every table and there are no policies, so the
+public (publishable / anon) key can read or write nothing. Only the server, using the secret key,
+can use these tables. The migration also adds `kolopot_rls_status()`, a read-only function only
+the server can call, so `check-supabase` can confirm RLS from code.
+
+## Apply a migration (Supabase dashboard)
+
+1. Open <https://supabase.com/dashboard> and click your project.
+2. In the left sidebar, click **SQL Editor** (the `>_` icon).
+3. Click **+ New query** (or the **+** next to the query tabs) to get an empty editor.
+4. Open `supabase/migrations/0001_init.sql` in your code editor, select everything, copy it,
+   and paste it into the Supabase editor.
+5. Click **Run** (bottom right), or press Ctrl+Enter.
+   - You should see **"Success. No rows returned"**.
+   - If Supabase shows a warning dialog about "destructive operations" (it flags `revoke`),
+     confirm. The migration doesn't delete any data.
+   - If you see an error, nothing was changed (it all runs in one transaction). Copy the
+     error text and fix that before trying again.
+6. Optional: click **Table Editor** in the sidebar. You should see the 5 tables, each with no
+   "RLS disabled" / "Unrestricted" warning.
+7. Check it from code:
+   ```bash
+   pnpm --filter @kolopot/core check-supabase
+   ```
+   Every line should have a ✓ and it ends with "All good".
+
+The migration is safe to run again: it uses `if not exists` / `create or replace`.
+
+## Keys
+
+Dashboard → **Project Settings** → **API Keys**. Put the **secret** key (`sb_secret_…`) in
+`.env` as `SUPABASE_SERVICE_ROLE_KEY` (or `SUPABASE_SECRET_KEY`). The legacy `service_role`
+JWT also works. Never use the publishable key on the server, and never put any Supabase key in
+a `NEXT_PUBLIC_` variable.
