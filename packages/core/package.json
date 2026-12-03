@@ -14,7 +14,8 @@
     "sync-idl": "cp ../../target/idl/kolopot.json src/idl/kolopot.json && cp ../../target/types/kolopot.ts src/idl/kolopot.ts",
     "devnet:setup": "tsx --env-file=../../.env scripts/devnet-setup.ts",
     "smoke": "tsx --env-file=../../.env scripts/smoke.ts",
-    "check-coingecko": "tsx --env-file=../../.env scripts/check-coingecko.ts"
+    "check-coingecko": "tsx --env-file=../../.env scripts/check-coingecko.ts",
+    "check-supabase": "tsx --env-file=../../.env scripts/check-supabase.ts"
   },
   "devDependencies": {
     "@types/bn.js": "^5.2.0",
