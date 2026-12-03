@@ -1,3 +1,5 @@
 // @kolopot/core: chat-agnostic logic (circles, rates, linking, tx builders).
-// Must never import anything Telegram-specific. Filled in from Prompt 4.
-export {};
+// Server-only. Must never import anything Telegram-specific.
+export * from "./config";
+export * from "./format";
+export * from "./circles";
