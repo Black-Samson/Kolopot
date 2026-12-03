@@ -28,6 +28,22 @@ const publicKey = z.string().refine(
   { message: "must be a base58 Solana public key" },
 );
 
+/**
+ * Supabase server key: the new secret key ("sb_secret_…", Dashboard → Project Settings →
+ * API Keys) or the legacy service_role JWT ("eyJ…"). A publishable / anon key is refused:
+ * with RLS on and no policies it can read nothing, so using it would only fail later and
+ * more confusingly.
+ */
+const supabaseServerKey = z
+  .string()
+  .min(1)
+  .refine((v) => !v.startsWith("sb_publishable_"), {
+    message: "is a publishable key; use the secret key (sb_secret_…) instead",
+  })
+  .refine((v) => v.startsWith("sb_secret_") || /^eyJ[\w-]+\.[\w-]+\.[\w-]+$/.test(v), {
+    message: "must be a Supabase secret key (sb_secret_…) or a legacy service_role key (eyJ…)",
+  });
+
 const EnvSchema = z.object({
   SOLANA_RPC_URL: z.url().default("https://api.devnet.solana.com"),
   NEXT_PUBLIC_KOLOPOT_PROGRAM_ID: publicKey,
@@ -40,7 +56,10 @@ const EnvSchema = z.object({
   COINGECKO_API_KEY: optional(z.string().min(1)),
 
   SUPABASE_URL: optional(z.url()),
-  SUPABASE_SERVICE_ROLE_KEY: optional(z.string().min(1)),
+  // SUPABASE_SECRET_KEY is accepted as another name for the same thing (the dashboard now
+  // calls it "secret key"); SUPABASE_SERVICE_ROLE_KEY wins if both are set.
+  SUPABASE_SERVICE_ROLE_KEY: optional(supabaseServerKey),
+  SUPABASE_SECRET_KEY: optional(supabaseServerKey),
 });
 
 export interface CoreConfig {
@@ -55,7 +74,10 @@ export interface CoreConfig {
     /** Never log or return this. */
     apiKey: string | undefined;
   };
-  /** null when Supabase isn't configured (rates then cache in memory only). */
+  /**
+   * null when Supabase isn't configured (rates then cache in memory only).
+   * `serviceRoleKey` is the server key in either format (sb_secret_… or legacy JWT). Never log it.
+   */
   supabase: { url: string; serviceRoleKey: string } | null;
 }
 
@@ -80,11 +102,12 @@ export function parseConfig(env: Record<string, string | undefined>): CoreConfig
       apiKeyHeader: e.COINGECKO_API_KEY_HEADER,
       apiKey: e.COINGECKO_API_KEY,
     },
-    supabase:
-      e.SUPABASE_URL && e.SUPABASE_SERVICE_ROLE_KEY
-        ? { url: e.SUPABASE_URL, serviceRoleKey: e.SUPABASE_SERVICE_ROLE_KEY }
-        : null,
+    supabase: supabaseConfig(e.SUPABASE_URL, e.SUPABASE_SERVICE_ROLE_KEY ?? e.SUPABASE_SECRET_KEY),
   };
+}
+
+function supabaseConfig(url: string | undefined, key: string | undefined): CoreConfig["supabase"] {
+  return url && key ? { url: url.replace(/\/+$/, ""), serviceRoleKey: key } : null;
 }
 
 let cached: CoreConfig | undefined;
