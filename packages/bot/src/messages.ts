@@ -144,6 +144,19 @@ export const NEWCIRCLE_USAGE = msg(
   ].join("\n"),
 );
 
+export function newCircleGuided(input: { adminName: string; createUrl: string }): Message {
+  return msg(
+    [
+      "Let's start a savings circle for this group 🎉",
+      "",
+      `${esc(input.adminName)}, tap below to choose the name, how much each person pays (in naira or USDC), how many people, and how often. Then everyone can use /join.`,
+      "",
+      "<i>Shortcut for later: <code>/newcircle Friends 10 5 weekly</code></i>",
+    ].join("\n"),
+    [{ text: "Create a circle", url: input.createUrl }],
+  );
+}
+
 export function newCircleInvalid(problem: string): Message {
   return msg(`${esc(problem)}\n\n${NEWCIRCLE_USAGE.text}`);
 }

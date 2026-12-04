@@ -179,6 +179,15 @@ describe("/status", () => {
 });
 
 describe("/newcircle", () => {
+  it("with no arguments offers the guided form (signed, no preset settings)", async () => {
+    const t = setup({ chatRow: null, wallets: { [ADA]: W.ada } });
+    await t.send("/newcircle");
+    expect(t.sent[0]?.text).toContain("Let's start a savings circle");
+    const url = new URL(t.sent[0]!.buttons[0]!.replace(/^Create a circle -> /, ""));
+    expect(url.pathname).toBe("/create");
+    expect([...url.searchParams.keys()].sort()).toEqual(["by", "chat", "exp", "sig", "wallet"]);
+  });
+
   it("needs a linked wallet", async () => {
     const t = setup({ chatRow: null });
     await t.send("/newcircle Friends 10 3 weekly");

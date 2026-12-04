@@ -132,8 +132,10 @@ export function createBot(core: BotCore, opts: CreateBotOptions): Bot {
   // ---------- /newcircle ----------
   c.command("newcircle", async (ctx) => {
     if (!isGroup(ctx)) return reply(ctx, M.GROUP_ONLY);
+    // No arguments → the guided form. With arguments → the typed shortcut.
+    const guided = ctx.match.trim() === "";
     const parsed = parseNewCircleArgs(ctx.match);
-    if (!parsed.ok) return reply(ctx, parsed.problem ? M.newCircleInvalid(parsed.problem) : M.NEWCIRCLE_USAGE);
+    if (!guided && !parsed.ok) return reply(ctx, parsed.problem ? M.newCircleInvalid(parsed.problem) : M.NEWCIRCLE_USAGE);
 
     const wallet = await core.getLinkedWallet(ctx.from!.id);
     if (!wallet) return reply(ctx, M.needLinkedWallet(botName(ctx)));
@@ -144,8 +146,11 @@ export function createBot(core: BotCore, opts: CreateBotOptions): Bot {
       if (c && c.status !== "completed") return reply(ctx, M.circleAlreadyRunning(existing.name));
     }
 
-    const v = parsed.value;
     const adminName = ctx.from!.username ? `@${ctx.from!.username}` : ctx.from!.first_name;
+    if (guided || !parsed.ok) {
+      return reply(ctx, M.newCircleGuided({ adminName, createUrl: links.createForm({ chatId: ctx.chat.id, createdBy: ctx.from!.id, wallet }) }));
+    }
+    const v = parsed.value;
     await reply(
       ctx,
       M.newCircleReady({

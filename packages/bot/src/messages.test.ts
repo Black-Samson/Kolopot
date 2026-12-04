@@ -174,6 +174,7 @@ describe("every message is valid Telegram HTML", () => {
     ["faucetDone", M.faucetDone({ amount: 100_000_000n, solTopUpLamports: 50_000_000, wallet: W.ada, explorerUrl: url })],
     ["faucetRefused", M.faucetRefused(nasty, new Date())],
     ["DEVATTACH_USAGE", M.DEVATTACH_USAGE],
+    ["newCircleGuided", M.newCircleGuided({ adminName: nasty, createUrl: url })],
     ["devDetached", M.devDetached(nasty)],
     ["walletLinked", M.walletLinked({ wallet: W.ada, faucet: true })],
   ];
