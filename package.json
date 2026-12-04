@@ -5,7 +5,10 @@
     "dev": "pnpm --filter @kolopot/web dev",
     "build": "pnpm --filter @kolopot/web build",
     "lint": "pnpm --filter @kolopot/web lint",
-    "anchor-test": "anchor test --provider.cluster localnet --validator legacy"
+    "anchor-test": "anchor test --provider.cluster localnet --validator legacy",
+    "dev:web": "pnpm --filter @kolopot/web dev",
+    "dev:tunnel": "pnpm --filter @kolopot/bot tunnel",
+    "dev:bot": "pnpm --filter @kolopot/bot dev"
   },
   "devDependencies": {
     "@anchor-lang/core": "^1.2.2",

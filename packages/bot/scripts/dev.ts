@@ -6,13 +6,31 @@
 // - Reads the repo-root .env (TELEGRAM_BOT_TOKEN, NEXT_PUBLIC_WEB_URL, Solana, Supabase, CoinGecko).
 // - Turns on the dev-only /devattach command (never enabled in the webhook).
 // - Never prints the bot token or username.
+// - If `pnpm dev:tunnel` is running, links use the tunnel URL (from <repo>/.dev/tunnel-url).
 // - Long polling and a webhook can't run at the same time: starting this removes any webhook
-//   set on the bot. Re-run the set-webhook script (Prompt 8) after you stop testing locally.
+//   set on the bot (including the one dev:tunnel sets). Usually you want dev:tunnel instead,
+//   which runs the real webhook route; use this one only to test the bot without the website.
+//   Afterwards, `pnpm --filter @kolopot/bot set-webhook` points the bot back at production.
+import { readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { getConfig } from "@kolopot/core";
 import { canUseUrlButtons, COMMANDS, createBot, createCore, parseBotConfig, redact } from "../src/index";
 
+function tunnelUrl(): string | null {
+  const file = join(resolve(dirname(fileURLToPath(import.meta.url)), "../../.."), ".dev/tunnel-url");
+  try {
+    const url = readFileSync(file, "utf8").trim();
+    return /^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(url) ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 async function main() {
-  const config = parseBotConfig(process.env);
+  const tunnel = tunnelUrl();
+  const config = parseBotConfig({ ...process.env, ...(tunnel ? { NEXT_PUBLIC_WEB_URL: tunnel } : {}) });
+  if (tunnel) console.log(`Links point at the tunnel: ${tunnel}`);
   const core = getConfig(); // validate Solana/CoinGecko/Supabase env up front
   if (!core.supabase) {
     console.error("Supabase isn't configured (SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY). The bot needs it for wallet links and circles.");
@@ -24,7 +42,7 @@ async function main() {
 
   if (!canUseUrlButtons(config.webUrl)) {
     console.log(`Note: NEXT_PUBLIC_WEB_URL is a local address (${config.webUrl}). Telegram won't accept it in buttons,`);
-    console.log("so the bot puts the links in the message text instead. The pages arrive in Prompt 8.");
+    console.log("so the bot puts the links in the message text instead. Run `pnpm dev:tunnel` for real buttons.");
   }
 
   const stop = () => {
