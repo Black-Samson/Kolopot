@@ -1,15 +1,22 @@
 // Solana Pay transaction request (https://docs.solanapay.com/spec#specification-transaction-request).
 //   GET  → { label, icon } shown by the wallet before paying.
 //   POST { account } (+ ?reference=<pubkey>) → { transaction, message }: the unsigned
-//        contribute transaction for that wallet. The reference key lets the pay page find
-//        the payment on-chain afterwards and announce it.
+//        contribute transaction for that wallet, carrying a reference key (the page's, or a
+//        fresh one). After answering, the server watches that key for ~100 s and announces
+//        the payment in the group, so a QR scanned straight from Telegram works too.
 // Wallets call this from their own origin, so it answers CORS preflights.
 import { getChatForCircle } from "@kolopot/core";
+import { Keypair } from "@solana/web3.js";
+import { after } from "next/server";
 import { z } from "zod";
 import { Base58Key, json, readBody } from "@/lib/server/http";
 import { log } from "@/lib/server/telegram";
+import { watchReference } from "@/lib/server/pay-watch";
 import { buildContribute, parseKey, TxRefused } from "@/lib/server/tx";
 import { webUrl } from "@/lib/server/web-url";
+
+// Room for the watcher that runs after the response (Next `after` runs within this limit).
+export const maxDuration = 120;
 
 const CORS = {
   "access-control-allow-origin": "*",
@@ -31,12 +38,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/pay/[circle]">)
   const body = await readBody(req, z.object({ account: Base58Key }));
   if (!body) return json({ message: "Missing wallet address." }, { status: 400, headers: CORS });
   try {
-    const ref = new URL(req.url).searchParams.get("reference");
-    const tx = await buildContribute(
-      parseKey(body.account, "wallet address"),
-      parseKey(circle, "circle address"),
-      ref ? parseKey(ref, "reference") : undefined,
-    );
+    const given = new URL(req.url).searchParams.get("reference");
+    const reference = given ? parseKey(given, "reference") : Keypair.generate().publicKey;
+    const tx = await buildContribute(parseKey(body.account, "wallet address"), parseKey(circle, "circle address"), reference);
+    after(() => watchReference(reference).catch((e: unknown) => log(`pay watcher: ${String(e)}`)));
     const name = (await getChatForCircle(circle).catch(() => null))?.name;
     return json({ transaction: tx.transaction, message: `Your share for ${name ?? "your Kolopot circle"}` }, { headers: CORS });
   } catch (e) {
