@@ -11,7 +11,9 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "dev": "tsx --env-file=../../.env scripts/dev.ts"
+    "dev": "tsx --env-file=../../.env scripts/dev.ts",
+    "set-webhook": "tsx --env-file=../../.env scripts/set-webhook.ts",
+    "tunnel": "tsx --env-file=../../.env scripts/tunnel.ts"
   },
   "dependencies": {
     "@kolopot/core": "workspace:*",
