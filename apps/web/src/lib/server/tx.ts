@@ -13,7 +13,8 @@ import {
   type BuiltTx,
   type CircleView,
 } from "@kolopot/core";
-import { verifyCreateLink } from "@kolopot/bot";
+import { validateCircleSettings, verifyCreateLink, type CircleSettings } from "@kolopot/bot";
+import { z } from "zod";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { LAMPORTS_PER_SOL, PublicKey } from "@solana/web3.js";
 
@@ -74,9 +75,25 @@ async function loadCircle(address: PublicKey): Promise<CircleView> {
   return c;
 }
 
-/** create_circle, only from a valid signed /newcircle link and only for the wallet it names. */
-export async function buildCreate(account: PublicKey, linkQuery: string, botToken: string): Promise<TxJson> {
-  const v = verifyCreateLink(new URLSearchParams(linkQuery), botToken);
+/** Settings as the create form sends them (amount in base units, as a string). */
+export const SettingsJson = z.object({
+  name: z.string().max(64),
+  amount: z.string().regex(/^\d{1,19}$/),
+  members: z.number().int(),
+  periodSeconds: z.number().int(),
+});
+
+/**
+ * The circle settings for a create link: fixed in the link (typed /newcircle), or chosen on
+ * the form (`/newcircle` alone) and validated with the same rules.
+ */
+export function settingsFor(
+  linkQuery: string,
+  botToken: string,
+  form: z.infer<typeof SettingsJson> | undefined,
+  now?: Date,
+): { link: { chatId: number; createdBy: number; wallet: string }; settings: CircleSettings } {
+  const v = verifyCreateLink(new URLSearchParams(linkQuery), botToken, now);
   if (!v.ok) {
     throw new TxRefused(
       v.reason === "expired"
@@ -85,7 +102,23 @@ export async function buildCreate(account: PublicKey, linkQuery: string, botToke
       `link_${v.reason}`,
     );
   }
-  if (account.toBase58() !== v.value.wallet) {
+  if (v.preset) return { link: v.value, settings: v.preset };
+  if (!form) throw new TxRefused("Fill in the circle's details first.", "missing_settings");
+  const settings: CircleSettings = { ...form, name: form.name.trim(), amount: BigInt(form.amount) };
+  const problem = validateCircleSettings(settings);
+  if (problem) throw new TxRefused(problem, "invalid_settings");
+  return { link: v.value, settings };
+}
+
+/** create_circle, only from a valid signed /newcircle link and only for the wallet it names. */
+export async function buildCreate(
+  account: PublicKey,
+  linkQuery: string,
+  botToken: string,
+  form?: z.infer<typeof SettingsJson>,
+): Promise<TxJson> {
+  const { link, settings } = settingsFor(linkQuery, botToken, form);
+  if (account.toBase58() !== link.wallet) {
     throw new TxRefused("Connect the wallet you linked in Telegram: only it can create this circle.", "wrong_wallet");
   }
   // Circle account rent (~0.0023 SOL, sized for 20 seats) + vault account (~0.0008) + fee.
@@ -95,9 +128,9 @@ export async function buildCreate(account: PublicKey, linkQuery: string, botToke
   const built = await buildCreateCircleTx({
     admin: account,
     circleId,
-    contributionAmount: v.value.amount,
-    maxMembers: v.value.members,
-    periodSeconds: v.value.periodSeconds,
+    contributionAmount: settings.amount,
+    maxMembers: settings.members,
+    periodSeconds: settings.periodSeconds,
     mint: defaultCircleMint(),
   });
   return toJson(built, { circle: built.circle.toBase58() });

@@ -19,30 +19,31 @@ import {
   releaseTx,
   SignatureSchema,
 } from "@kolopot/core";
-import { verifyCreateLink } from "@kolopot/bot";
+import type { CircleSettings } from "@kolopot/bot";
 import { z } from "zod";
 import { waitForTxEvents } from "@/lib/server/events";
 import { fail, json, readBody, serverError } from "@/lib/server/http";
 import { getBotConfig, getNotifier } from "@/lib/server/telegram";
+import { settingsFor, SettingsJson, TxRefused } from "@/lib/server/tx";
 import { webUrl } from "@/lib/server/web-url";
 
-const Body = z.object({ signature: SignatureSchema, link: z.string().max(2000) });
+const Body = z.object({ signature: SignatureSchema, link: z.string().max(2000), settings: SettingsJson.optional() });
 
 export async function POST(req: Request): Promise<Response> {
   const body = await readBody(req, Body);
   if (!body) return fail(400, "Something was missing from the request. Please reload the page.");
   try {
     // One hour of grace past the link's expiry: the transaction was built while it was valid.
-    const v = verifyCreateLink(new URLSearchParams(body.link), getBotConfig().token, new Date(Date.now() - 60 * 60 * 1000));
-    if (!v.ok) return fail(400, "This link isn't valid. Send /newcircle in your group again.");
-    return await attach(v.value, body.signature);
+    const { link, settings } = settingsFor(body.link, getBotConfig().token, body.settings, new Date(Date.now() - 60 * 60 * 1000));
+    return await attach({ ...link, ...settings }, body.signature);
   } catch (e) {
+    if (e instanceof TxRefused) return fail(400, e.message);
     return serverError("POST /api/circles/confirm", e);
   }
 }
 
 async function attach(
-  link: { name: string; amount: bigint; members: number; periodSeconds: number; chatId: number; createdBy: number },
+  link: CircleSettings & { chatId: number; createdBy: number },
   signature: string,
 ): Promise<Response> {
   const r = await waitForTxEvents(signature);
@@ -64,7 +65,7 @@ async function attach(
     circle.maxMembers !== link.members ||
     circle.periodSeconds !== link.periodSeconds
   ) {
-    return fail(400, "This circle's settings don't match the /newcircle message.");
+    return fail(400, "This circle's settings don't match what was chosen.");
   }
 
   const already = await getChatForCircle(circle.address);
