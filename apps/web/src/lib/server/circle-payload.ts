@@ -1,5 +1,5 @@
 import "server-only";
-import { getChatForCircle, getCircle, getUsernamesForWallets, isFaucetConfigured, type CircleView } from "@kolopot/core";
+import { getChatForCircle, getCircle, getConfig, getUsernamesForWallets, isFaucetConfigured, type CircleView } from "@kolopot/core";
 import { isTestToken, ngnRate } from "./circle-json";
 import { log } from "./telegram";
 
@@ -17,7 +17,8 @@ export async function circlePayload(address: string) {
     name: chat?.name ?? null,
     rate,
     testToken: isTestToken(circle),
-    faucetEnabled: isFaucetConfigured(),
+    // The faucet only helps if it mints this circle's token.
+    faucetEnabled: isFaucetConfigured() && getConfig().solana.testUsdcMint?.toBase58() === circle.mint,
   };
 }
 

@@ -1,0 +1,15 @@
+import { Suspense } from "react";
+import { PageShell } from "@/components/kolopot/page-shell";
+import { PayCircle } from "./pay-circle";
+
+export const metadata = { title: "Pay your share · Kolopot" };
+
+export default function PayPage() {
+  return (
+    <PageShell title="Pay your share">
+      <Suspense>
+        <PayCircle botUsername={process.env.TELEGRAM_BOT_USERNAME ?? null} />
+      </Suspense>
+    </PageShell>
+  );
+}
