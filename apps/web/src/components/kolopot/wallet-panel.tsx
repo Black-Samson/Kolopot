@@ -3,7 +3,7 @@
 import { WalletReadyState } from "@solana/wallet-adapter-base";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { ExternalLink, Wallet } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shortWallet } from "@/lib/client/api";
 
@@ -17,13 +17,14 @@ function walletBrowseLinks(): { name: string; url: string }[] {
   ];
 }
 
+const noSubscribe = () => () => {};
 const isMobile = () => /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
 /** Connect / show the connected wallet. Renders nothing heavy: plain buttons. */
 export function WalletPanel({ expected }: { expected?: string | null }) {
   const { wallets, select, publicKey, connecting, disconnect, wallet } = useWallet();
-  const [mobile, setMobile] = useState(false);
-  useEffect(() => setMobile(isMobile()), []);
+  // false on the server, the real answer in the browser (no hydration mismatch).
+  const mobile = useSyncExternalStore(noSubscribe, isMobile, () => false);
 
   const installed = wallets.filter(
     (w) => w.readyState === WalletReadyState.Installed && /phantom|solflare/i.test(w.adapter.name),
@@ -58,6 +59,8 @@ export function WalletPanel({ expected }: { expected?: string | null }) {
       <div className="flex flex-col gap-2">
         {installed.map((w) => (
           <Button key={w.adapter.name} size="lg" disabled={connecting} onClick={() => select(w.adapter.name)}>
+            {/* Wallet icons are data: URIs from the wallet itself; next/image adds nothing here. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={w.adapter.icon} alt="" className="size-5" />
             {connecting ? "Connecting…" : `Connect ${w.adapter.name}`}
           </Button>

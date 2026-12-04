@@ -18,11 +18,19 @@ export function useCircle(address: string, everyMs = 0) {
   }, [address]);
 
   useEffect(() => {
-    void refresh();
-    if (!everyMs) return;
-    const id = setInterval(() => void refresh(), everyMs);
-    return () => clearInterval(id);
-  }, [refresh, everyMs]);
+    let alive = true;
+    const load = () =>
+      api<CirclePayload>(`/api/circles/${encodeURIComponent(address)}`).then(
+        (d) => alive && (setData(d), setError(null)),
+        (e: unknown) => alive && setError(e instanceof Error ? e.message : "Couldn't load the circle."),
+      );
+    void load();
+    const id = everyMs ? setInterval(() => void load(), everyMs) : undefined;
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [address, everyMs]);
 
   return { data, error, refresh };
 }
