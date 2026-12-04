@@ -35,3 +35,6 @@ docs/ui-references/*.png
 docs/ui-references/*.jpg
 # Windows download markers created when copying files into WSL
 *:Zone.Identifier
+
+# Local dev tunnel URL (written by `pnpm dev:tunnel`)
+.dev/
