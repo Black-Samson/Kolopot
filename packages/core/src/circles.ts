@@ -94,6 +94,15 @@ export function findCirclePda(
   return PublicKey.findProgramAddressSync([Buffer.from(CIRCLE_SEED), admin.toBuffer(), id], programId);
 }
 
+/**
+ * The mint new circles use: the devnet test-USDC mint when one is configured on devnet (so
+ * people can get tokens from the faucet), otherwise NEXT_PUBLIC_USDC_MINT.
+ */
+export function defaultCircleMint(): PublicKey {
+  const { cluster, testUsdcMint, usdcMint } = getConfig().solana;
+  return cluster === "devnet" && testUsdcMint ? testUsdcMint : usdcMint;
+}
+
 export function findVault(circle: PublicKey, mint: PublicKey): PublicKey {
   return getAssociatedTokenAddressSync(mint, circle, true);
 }
@@ -215,7 +224,7 @@ export interface CreateCircleParams {
   contributionAmount: bigint;
   maxMembers: number;
   periodSeconds: number;
-  /** Defaults to the configured USDC mint. */
+  /** Defaults to defaultCircleMint(). */
   mint?: PublicKey;
   connection?: Connection;
 }
@@ -230,7 +239,7 @@ export async function buildCreateCircleTx(p: CreateCircleParams): Promise<BuiltT
   }
   const connection = p.connection ?? getConnection();
   const program = getProgram(connection);
-  const mint = p.mint ?? getConfig().solana.usdcMint;
+  const mint = p.mint ?? defaultCircleMint();
   const [circle] = findCirclePda(p.admin, p.circleId, program.programId);
 
   const ix = await program.methods
@@ -273,8 +282,16 @@ export async function buildJoinTx(p: MemberTxParams): Promise<BuiltTx> {
   return finish(connection, p.member, [ataIx, ix]);
 }
 
+export interface ContributeTxParams extends MemberTxParams {
+  /**
+   * Solana Pay reference: an extra read-only key added to the contribute instruction so the
+   * payment can be found later with getSignaturesForAddress(reference). The program ignores it.
+   */
+  reference?: PublicKey;
+}
+
 /** Pay this round's contribution from the member's USDC account. */
-export async function buildContributeTx(p: MemberTxParams): Promise<BuiltTx> {
+export async function buildContributeTx(p: ContributeTxParams): Promise<BuiltTx> {
   const connection = p.connection ?? getConnection();
   const program = getProgram(connection);
   const raw = await fetchRawCircle(program, p.circle);
@@ -291,6 +308,7 @@ export async function buildContributeTx(p: MemberTxParams): Promise<BuiltTx> {
       tokenProgram: TOKEN_PROGRAM_ID,
     })
     .instruction();
+  if (p.reference) ix.keys.push({ pubkey: p.reference, isSigner: false, isWritable: false });
 
   return finish(connection, p.member, [ataIx, ix]);
 }
