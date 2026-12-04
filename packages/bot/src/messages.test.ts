@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as M from "./messages";
 import { activeCircle, RATE, TEN_USDC, W } from "./test/fixtures";
+import { telegramHtmlProblems } from "./test/telegram-html";
 
 const names = new Map([[W.ada, "ada_o"], [W.chi, "chi<b>"]]);
 
@@ -143,5 +144,46 @@ describe("notifications", () => {
     const m = M.reminderNotice({ name: null, circle: activeCircle(), names, rate: RATE, payUrl: "https://k.example/p" });
     expect(m.text).toContain("round 2 of your circle is still waiting on @chi&lt;b&gt;");
     expect(m.buttons[0]).toEqual({ text: "Pay my share", url: "https://k.example/p" });
+  });
+});
+
+describe("every message is valid Telegram HTML", () => {
+  const nasty = `<b>Tom & "Jerry"</b>`;
+  const names = new Map([[W.chi, "chi<script>"]]);
+  const c = activeCircle();
+  const url = "https://k.example/x?a=1&b=2";
+  const cases: Array<[string, M.Message]> = [
+    ["HELP", M.HELP],
+    ["ERROR", M.ERROR],
+    ["welcome linked", M.welcome({ linkedWallet: W.ada, linkUrl: url })],
+    ["welcome new", M.welcome({ linkedWallet: null, linkUrl: url })],
+    ["NEWCIRCLE_USAGE", M.NEWCIRCLE_USAGE],
+    ["newCircleInvalid", M.newCircleInvalid(nasty)],
+    ["circleAlreadyRunning", M.circleAlreadyRunning(nasty)],
+    ["newCircleReady", M.newCircleReady({ name: nasty, amount: TEN_USDC, members: 3, periodSeconds: M.WEEK_SECONDS, adminName: nasty, createUrl: url, rate: RATE })],
+    ["joinInvite", M.joinInvite({ name: nasty, circle: c, joinUrl: url, rate: RATE })],
+    ["payPrompt", M.payPrompt({ name: nasty, circle: c, payUrl: url, rate: null, testToken: true })],
+    ["alreadyPaid", M.alreadyPaid({ name: nasty, circle: c, names })],
+    ["status", M.status({ name: nasty, circle: c, names, rate: RATE, dashboardUrl: url, testToken: true })],
+    ["contributionNotice", M.contributionNotice({ name: nasty, circle: c, payer: W.chi, names })],
+    ["roundCompleteNotice", M.roundCompleteNotice({ name: nasty, circle: c, names, rate: RATE, releaseUrl: url })],
+    ["payoutNotice", M.payoutNotice({ name: nasty, circle: c, paidRound: 0, recipient: W.chi, amount: 30_000_000n, names, rate: RATE, dashboardUrl: url })],
+    ["reminderNotice", M.reminderNotice({ name: nasty, circle: c, names, rate: RATE, payUrl: url })],
+    ["circleCreatedNotice", M.circleCreatedNotice({ name: nasty, circle: c, rate: RATE, testToken: true })],
+    ["memberJoinedNotice", M.memberJoinedNotice({ name: nasty, circle: c, member: W.chi, slot: 2, names, rate: RATE, payUrl: url })],
+    ["faucetDone", M.faucetDone({ amount: 100_000_000n, solTopUpLamports: 50_000_000, wallet: W.ada, explorerUrl: url })],
+    ["faucetRefused", M.faucetRefused(nasty, new Date())],
+    ["DEVATTACH_USAGE", M.DEVATTACH_USAGE],
+  ];
+  it.each(cases)("%s", (_name, m) => {
+    expect(telegramHtmlProblems(m.text)).toEqual([]);
+  });
+
+  it("the checker itself catches broken HTML", () => {
+    expect(telegramHtmlProblems("a < b")).not.toEqual([]);
+    expect(telegramHtmlProblems("Tom & Jerry")).not.toEqual([]);
+    expect(telegramHtmlProblems("<b>open")).not.toEqual([]);
+    expect(telegramHtmlProblems("<div>x</div>")).not.toEqual([]);
+    expect(telegramHtmlProblems('<code>ok</code> <a href="https://x">y</a> &amp;')).toEqual([]);
   });
 });

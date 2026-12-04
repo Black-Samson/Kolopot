@@ -7,7 +7,9 @@ import type { Update } from "grammy/types";
 type UserFromGetMe = Bot["botInfo"];
 import { createBot } from "./bot";
 import type { BotCore } from "./core";
+import type { FaucetResult } from "@kolopot/core";
 import { activeCircle, CIRCLE, RATE, USDC, W } from "./test/fixtures";
+import { telegramHtmlProblems } from "./test/telegram-html";
 
 const GROUP = -100555;
 const ADA = 11;
@@ -34,10 +36,13 @@ interface Setup {
   chatAdmin?: boolean;
   webUrl?: string;
   devTools?: boolean;
+  faucet?: boolean;
+  faucetResult?: FaucetResult;
 }
 
 function setup(s: Setup = {}) {
-  const sent: Array<{ chatId: number; text: string; buttons: string[] }> = [];
+  const sent: Array<{ chatId: number; text: string; buttons: string[]; parseMode: unknown }> = [];
+  const faucetCalls: string[] = [];
   const attached: unknown[] = [];
   const logs: string[] = [];
   const row: ChatCircle | null =
@@ -59,6 +64,12 @@ function setup(s: Setup = {}) {
     getLinkedWallet: async (id) => s.wallets?.[id] ?? null,
     getNgnRate: async () => RATE,
     usdcMint: () => USDC,
+    faucetEnabled: () => s.faucet ?? false,
+    requestTestUsdc: async (wallet) => {
+      faucetCalls.push(wallet);
+      return s.faucetResult ?? { ok: true, signature: "SIG", amount: 100_000_000n, mint: "M", solTopUpLamports: 0 };
+    },
+    explorerTxUrl: (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`,
   };
 
   const bot = createBot(core, {
@@ -76,7 +87,14 @@ function setup(s: Setup = {}) {
       }
       const kb = (p.reply_markup as { inline_keyboard?: Array<Array<{ text: string; url: string }>> } | undefined)
         ?.inline_keyboard;
-      sent.push({ chatId, text: String(p.text), buttons: (kb ?? []).flat().map((b) => `${b.text} -> ${b.url}`) });
+      const problems = telegramHtmlProblems(String(p.text));
+      if (problems.length) throw new Error(`Telegram would reject this HTML (${problems.join("; ")}):\n${String(p.text)}`);
+      sent.push({
+        chatId,
+        text: String(p.text),
+        buttons: (kb ?? []).flat().map((b) => `${b.text} -> ${b.url}`),
+        parseMode: p.parse_mode,
+      });
       return { ok: true, result: { message_id: sent.length, date: 0, chat: { id: chatId, type: "private" } } } as never;
     }
     if (method === "getChatMember") {
@@ -103,7 +121,7 @@ function setup(s: Setup = {}) {
     return bot.handleUpdate(update);
   };
 
-  return { bot, send, sent, attached, logs };
+  return { bot, send, sent, attached, logs, faucetCalls };
 }
 
 describe("/start", () => {
@@ -143,7 +161,7 @@ describe("/status", () => {
     const t = setup();
     t.bot.api.config.use(async (prev, method, payload, signal) => {
       if (method === "sendMessage" && t.sent.length === 0 && !(payload as { text: string }).text.startsWith("Sorry")) {
-        t.sent.push({ chatId: 0, text: "(dropped)", buttons: [] });
+        t.sent.push({ chatId: 0, text: "(dropped)", buttons: [], parseMode: undefined });
         throw new Error(`boom https://api.telegram.org/bot${FAKE_TOKEN}/sendMessage`);
       }
       return prev(method, payload, signal);
@@ -291,5 +309,53 @@ describe("/devattach", () => {
     const t = setup({ devTools: true, chatAdmin: true, circle: null });
     await t.send(`/devattach ${CIRCLE}`);
     expect(t.sent[0]?.text).toContain("couldn't find");
+  });
+});
+
+describe("formatting", () => {
+  it("sends every message as Telegram HTML, so <code> and links render", async () => {
+    const t = setup({ wallets: { [ADA]: W.ada } });
+    for (const cmd of ["/help", "/status", "/pay", "/newcircle Friends 10 5 weekly", "/join"]) await t.send(cmd);
+    await t.send("/start", "private");
+    expect(t.sent.length).toBeGreaterThan(5);
+    for (const m of t.sent) expect(m.parseMode).toBe("HTML");
+    // The CoinGecko credit is a real link, and wallets are <code>.
+    const status = t.sent.find((m) => m.text.includes("Round <b>2 of 3</b>"))!;
+    expect(status.text).toContain('<a href="https://www.coingecko.com');
+    expect(t.sent.some((m) => m.text.includes("<code>"))).toBe(true);
+  });
+});
+
+describe("/faucet", () => {
+  it("says it's devnet-only when the faucet isn't configured", async () => {
+    const t = setup({ wallets: { [ADA]: W.ada } });
+    await t.send("/faucet", "private");
+    expect(t.sent[0]?.text).toContain("only available on the devnet");
+    expect(t.faucetCalls).toEqual([]);
+  });
+
+  it("asks an unlinked user to link first", async () => {
+    const t = setup({ faucet: true });
+    await t.send("/faucet", "private");
+    expect(t.sent[0]?.buttons).toEqual(["Link your wallet -> https://kolopot.example/link?nonce=NONCE123"]);
+    expect(t.faucetCalls).toEqual([]);
+  });
+
+  it("mints to the linked wallet and links the transaction", async () => {
+    const t = setup({ faucet: true, wallets: { [ADA]: W.ada } });
+    await t.send("/faucet");
+    expect(t.faucetCalls).toEqual([W.ada]);
+    expect(t.sent[1]?.text).toContain("Sent 100.00 USDC (test tokens)");
+    expect(t.sent[1]?.buttons).toEqual(["See it on Solana Explorer -> https://explorer.solana.com/tx/SIG?cluster=devnet"]);
+  });
+
+  it("explains the 24-hour limit", async () => {
+    const t = setup({
+      faucet: true,
+      wallets: { [ADA]: W.ada },
+      faucetResult: { ok: false, reason: "cooldown", message: "This wallet already got test USDC in the last 24 hours.", nextClaimAt: new Date("2026-12-04T09:00:00Z") },
+    });
+    await t.send("/faucet");
+    expect(t.sent[1]?.text).toContain("last 24 hours. You can get more after");
   });
 });
