@@ -9,6 +9,8 @@ export interface BotCore {
   getCircleForChat(chatId: number): Promise<ChatCircle | null>;
   getChatForCircle(circle: string): Promise<ChatCircle | null>;
   attachCircleToChat(input: { circle: string; chatId: number; name: string | null; createdBy: number | null }): Promise<void>;
+  /** Detach the chat's current circle (dev tool). Returns what was detached, or null. */
+  detachChatCircle(chatId: number): Promise<ChatCircle | null>;
   findCirclesForWallet(wallet: string): Promise<MemberCircle[]>;
   getUsernamesForWallets(wallets: string[]): Promise<Map<string, string>>;
   rememberUsername(userId: number, username: string | null): Promise<void>;
@@ -33,6 +35,7 @@ export function createCore(log: (msg: string) => void = console.error): BotCore 
     getCircleForChat: (chatId) => core.getCircleForChat(chatId),
     getChatForCircle: (circle) => core.getChatForCircle(circle),
     attachCircleToChat: (input) => core.attachCircleToChat(input),
+    detachChatCircle: (chatId) => core.detachChatCircle(chatId),
     findCirclesForWallet: (wallet) => core.findCirclesForWallet(wallet),
     getUsernamesForWallets: (wallets) => core.getUsernamesForWallets(wallets),
     rememberUsername: (userId, username) => core.rememberUsername(userId, username),

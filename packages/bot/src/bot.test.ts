@@ -44,6 +44,7 @@ function setup(s: Setup = {}) {
   const sent: Array<{ chatId: number; text: string; buttons: string[]; parseMode: unknown }> = [];
   const faucetCalls: string[] = [];
   const attached: unknown[] = [];
+  const detached: unknown[] = [];
   const logs: string[] = [];
   const row: ChatCircle | null =
     s.chatRow === undefined ? { circle: CIRCLE, chatId: GROUP, name: "Friends", createdBy: ADA, createdAt: new Date() } : s.chatRow;
@@ -55,6 +56,10 @@ function setup(s: Setup = {}) {
     getChatForCircle: async () => row,
     attachCircleToChat: async (input) => {
       attached.push(input);
+    },
+    detachChatCircle: async () => {
+      detached.push(true);
+      return row;
     },
     findCirclesForWallet: async (wallet) =>
       row && circle && circle.members.some((m) => m.wallet === wallet) ? [{ chat: row, circle }] : [],
@@ -121,7 +126,7 @@ function setup(s: Setup = {}) {
     return bot.handleUpdate(update);
   };
 
-  return { bot, send, sent, attached, logs, faucetCalls };
+  return { bot, send, sent, attached, detached, logs, faucetCalls };
 }
 
 describe("/start", () => {
@@ -357,5 +362,26 @@ describe("/faucet", () => {
     });
     await t.send("/faucet");
     expect(t.sent[1]?.text).toContain("last 24 hours. You can get more after");
+  });
+});
+
+describe("/devdetach", () => {
+  it("doesn't exist without dev tools", async () => {
+    const t = setup({ chatAdmin: true });
+    await t.send("/devdetach");
+    expect(t.detached).toEqual([]);
+    expect(t.sent).toEqual([]);
+  });
+  it("is refused for non-admins", async () => {
+    const t = setup({ devTools: true, chatAdmin: false });
+    await t.send("/devdetach");
+    expect(t.detached).toEqual([]);
+    expect(t.sent[0]?.text).toContain("Only a group admin");
+  });
+  it("detaches the group's circle for an admin", async () => {
+    const t = setup({ devTools: true, chatAdmin: true });
+    await t.send("/devdetach");
+    expect(t.detached).toHaveLength(1);
+    expect(t.sent[0]?.text).toContain("Detached <b>Friends</b>");
   });
 });

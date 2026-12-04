@@ -21,8 +21,9 @@ function get() {
       core,
       api,
       notifier: createNotifier(core, config, { api }),
-      // devTools stays off: /devattach is never available through the webhook.
-      bot: createBot(core, { config, log }),
+      // /devattach and /devdetach only in local development (`next dev` through the tunnel).
+      // On Vercel NODE_ENV is "production", so they don't exist there.
+      bot: createBot(core, { config, log, devTools: process.env.NODE_ENV === "development" }),
     };
   }
   return cache;

@@ -9,7 +9,7 @@ import * as M from "./messages";
 
 export interface CreateBotOptions {
   config: BotConfig;
-  /** Enables /devattach. Only the local dev runner turns this on, never the webhook. */
+  /** Enables /devattach and /devdetach. Local development only, never in production. */
   devTools?: boolean;
   log?: (msg: string) => void;
 }
@@ -256,12 +256,16 @@ export function createBot(core: BotCore, opts: CreateBotOptions): Bot {
 
   // ---------- dev only ----------
   if (opts.devTools) {
+    const isChatAdmin = async (ctx: Context) => {
+      const member = await ctx.getChatMember(ctx.from!.id);
+      return member.status === "creator" || member.status === "administrator";
+    };
+
     c.command("devattach", async (ctx) => {
       if (!isGroup(ctx)) return reply(ctx, M.GROUP_ONLY);
       const [address, ...nameParts] = ctx.match.trim().split(/\s+/).filter(Boolean);
       if (!address) return reply(ctx, M.DEVATTACH_USAGE);
-      const member = await ctx.getChatMember(ctx.from!.id);
-      if (member.status !== "creator" && member.status !== "administrator") {
+      if (!(await isChatAdmin(ctx))) {
         return reply(ctx, { text: "Only a group admin can attach a circle.", buttons: [] });
       }
       let circle: CircleView | null;
@@ -274,6 +278,16 @@ export function createBot(core: BotCore, opts: CreateBotOptions): Bot {
       const name = nameParts.join(" ").slice(0, 32) || "Test circle";
       await core.attachCircleToChat({ circle: address, chatId: ctx.chat.id, name, createdBy: ctx.from!.id });
       await reply(ctx, { text: `Attached <b>${M.esc(name)}</b> to this group (dev only). Try /status.`, buttons: [] });
+    });
+
+    // Unhook the group's current circle so a new one can be started. Nothing on-chain changes.
+    c.command("devdetach", async (ctx) => {
+      if (!isGroup(ctx)) return reply(ctx, M.GROUP_ONLY);
+      if (!(await isChatAdmin(ctx))) {
+        return reply(ctx, { text: "Only a group admin can detach a circle.", buttons: [] });
+      }
+      const row = await core.detachChatCircle(ctx.chat.id);
+      await reply(ctx, row ? M.devDetached(row.name) : M.NO_CIRCLE_IN_CHAT);
     });
   }
 

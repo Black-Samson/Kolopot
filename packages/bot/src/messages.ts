@@ -453,6 +453,12 @@ export function linkThenFaucet(linkUrl: string): Message {
 
 // ---------- dev tools ----------
 
+export function devDetached(name: string | null): Message {
+  return msg(
+    `Detached ${circleName(name)} from this group (dev only). The circle and any money in it stay on-chain; the group just stops using it.\n\nStart a new one with /newcircle.`,
+  );
+}
+
 export const DEVATTACH_USAGE = msg(
   "Dev only. Attach an existing devnet circle to this group:\n<code>/devattach &lt;circle address&gt; [name]</code>",
 );
