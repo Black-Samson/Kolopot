@@ -1,10 +1,8 @@
-import path from "node:path";
-import { loadEnvConfig } from "@next/env";
 import type { NextConfig } from "next";
 
-// The monorepo keeps one .env at the repo root (shared with the bot and scripts). Load it
-// before Next reads process.env. On Vercel, variables come from the dashboard instead.
-loadEnvConfig(path.resolve(__dirname, "../.."));
+// Env: the monorepo keeps one .env at the repo root (shared with the bot and scripts). The
+// dev/build/start scripts in package.json load it with Node's --env-file-if-exists, so every
+// Next worker inherits it. On Vercel there's no .env file: variables come from the project settings.
 
 const nextConfig: NextConfig = {
   /* config options here */
