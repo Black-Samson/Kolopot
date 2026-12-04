@@ -7,9 +7,12 @@ export {
   canUseUrlButtons,
   CREATE_LINK_TTL_SECONDS,
   parseNewCircleArgs,
+  validateCircleSettings,
   verifyCreateLink,
   webLinks,
+  type CircleSettings,
   type CreateLinkParams,
+  type CreateLinkSubject,
   type VerifiedCreateLink,
 } from "./links";
 export * as messages from "./messages";

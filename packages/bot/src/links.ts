@@ -4,12 +4,16 @@ import { MAX_MEMBERS, MIN_MEMBERS, parseUsdc } from "@kolopot/core";
 import { PublicKey } from "@solana/web3.js";
 import { MONTH_SECONDS, WEEK_SECONDS } from "./messages";
 
-/** What /newcircle hands to the create page. */
-export interface CreateLinkParams {
+/** A circle's settings, as the admin chose them. `amount` is per member per round, in USDC base units. */
+export interface CircleSettings {
   name: string;
   amount: bigint;
   members: number;
   periodSeconds: number;
+}
+
+/** Who may create the circle, and for which group. */
+export interface CreateLinkSubject {
   /** Group chat where /newcircle was sent. */
   chatId: number;
   /** Telegram user who sent it. */
@@ -18,70 +22,109 @@ export interface CreateLinkParams {
   wallet: string;
 }
 
+/** Typed shortcut (`/newcircle Friends 10 5 weekly`): settings fixed in the link. */
+export type CreateLinkParams = CreateLinkSubject & CircleSettings;
+
 /** Create links work for 24 hours. */
 export const CREATE_LINK_TTL_SECONDS = 24 * 60 * 60;
 
-// /newcircle links are signed with a key derived from the bot token (HMAC), so the confirm
-// route can tell that *this bot* issued the link to `createdBy` in `chatId` with exactly these
-// parameters. Without it, anyone could hand-edit chat/by in the URL and attach a circle to
-// someone else's group. The key never leaves the server.
+// /newcircle links are signed with a key derived from the bot token (HMAC), so the server can
+// tell that *this bot* issued the link to `createdBy` in `chatId`. Without it, anyone could
+// hand-edit chat/by in the URL and attach a circle to someone else's group.
+// Two kinds:
+//   - preset: the typed shortcut; the signature also covers name/amount/members/period;
+//   - form:   `/newcircle` alone; the signature covers only who/where, and the admin picks the
+//             settings on the page. The server validates them with validateCircleSettings().
 const createKey = (botToken: string) => createHmac("sha256", botToken).update("kolopot:create-link:v1").digest();
 
-const canonical = (p: CreateLinkParams, exp: number) =>
+const canonicalPreset = (p: CreateLinkParams, exp: number) =>
   JSON.stringify(["v1", p.name, p.amount.toString(), p.members, p.periodSeconds, p.chatId, p.createdBy, p.wallet, exp]);
+const canonicalForm = (p: CreateLinkSubject, exp: number) => JSON.stringify(["v1-form", p.chatId, p.createdBy, p.wallet, exp]);
+
+const hmac = (text: string, botToken: string) => createHmac("sha256", createKey(botToken)).update(text).digest("base64url");
 
 export function signCreateLink(p: CreateLinkParams, exp: number, botToken: string): string {
-  return createHmac("sha256", createKey(botToken)).update(canonical(p, exp)).digest("base64url");
+  return hmac(canonicalPreset(p, exp), botToken);
+}
+
+export function signCreateFormLink(p: CreateLinkSubject, exp: number, botToken: string): string {
+  return hmac(canonicalForm(p, exp), botToken);
 }
 
 export type VerifiedCreateLink =
-  | { ok: true; value: CreateLinkParams; expiresAt: Date }
+  | { ok: true; value: CreateLinkSubject; preset: CircleSettings | null; expiresAt: Date }
   | { ok: false; reason: "invalid" | "expired" | "bad_signature" };
 
 const int = (v: string | null) => (v !== null && /^-?\d+$/.test(v) ? Number(v) : NaN);
 
-/** Check a /create query string: every field present and sane, signature valid, not expired. */
+const isWallet = (wallet: string) => {
+  try {
+    return new PublicKey(wallet).toBase58() === wallet;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Plain-English problem with these settings, or null if they're fine. Same rules as the typed
+ * /newcircle: name 1-32 characters, 0.01 to 1,000,000 USDC in whole cents, 2-20 members,
+ * weekly or monthly.
+ */
+export function validateCircleSettings(s: CircleSettings): string | null {
+  const name = s.name.trim();
+  if (!name) return "Give the circle a name.";
+  if (name.length > MAX_NAME_LENGTH) return `The name can be at most ${MAX_NAME_LENGTH} characters.`;
+  if (s.amount < 10_000n) return "The amount must be at least 0.01 USDC.";
+  if (s.amount > MAX_AMOUNT_USDC) return "That amount is too large.";
+  if (s.amount % 10_000n !== 0n) return "Use at most 2 decimal places for the USDC amount.";
+  if (!Number.isInteger(s.members) || s.members < MIN_MEMBERS || s.members > MAX_MEMBERS) {
+    return `A circle needs between ${MIN_MEMBERS} and ${MAX_MEMBERS} members.`;
+  }
+  if (s.periodSeconds !== WEEK_SECONDS && s.periodSeconds !== MONTH_SECONDS) return "Choose weekly or monthly.";
+  return null;
+}
+
+const same = (a: string, b: string) => {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+/** Check a /create query string: fields present and sane, signature valid, not expired. */
 export function verifyCreateLink(query: URLSearchParams, botToken: string, now: Date = new Date()): VerifiedCreateLink {
-  const name = query.get("name") ?? "";
-  const amountText = query.get("amount") ?? "";
-  const members = int(query.get("members"));
-  const periodSeconds = int(query.get("period"));
   const chatId = int(query.get("chat"));
   const createdBy = int(query.get("by"));
   const wallet = query.get("wallet") ?? "";
   const exp = int(query.get("exp"));
   const sig = query.get("sig") ?? "";
-
-  let validWallet = false;
-  try {
-    validWallet = new PublicKey(wallet).toBase58() === wallet;
-  } catch {
-    validWallet = false;
-  }
-  const amount = /^\d{1,19}$/.test(amountText) ? BigInt(amountText) : 0n;
   if (
-    !name ||
-    name.length > MAX_NAME_LENGTH ||
-    amount <= 0n ||
-    amount > MAX_AMOUNT_USDC ||
-    !(members >= MIN_MEMBERS && members <= MAX_MEMBERS) ||
-    !(periodSeconds > 0) ||
     !Number.isSafeInteger(chatId) ||
     chatId === 0 ||
     !(Number.isSafeInteger(createdBy) && createdBy > 0) ||
-    !validWallet ||
+    !isWallet(wallet) ||
     !Number.isSafeInteger(exp) ||
     !sig
   ) {
     return { ok: false, reason: "invalid" };
   }
+  const subject: CreateLinkSubject = { chatId, createdBy, wallet };
 
-  const value: CreateLinkParams = { name, amount, members, periodSeconds, chatId, createdBy, wallet };
-  const expected = Buffer.from(signCreateLink(value, exp, botToken));
-  const given = Buffer.from(sig);
-  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return { ok: false, reason: "bad_signature" };
+  let preset: CircleSettings | null = null;
+  if (query.has("name")) {
+    const amountText = query.get("amount") ?? "";
+    preset = {
+      name: query.get("name") ?? "",
+      amount: /^\d{1,19}$/.test(amountText) ? BigInt(amountText) : 0n,
+      members: int(query.get("members")),
+      periodSeconds: int(query.get("period")),
+    };
+    if (validateCircleSettings(preset)) return { ok: false, reason: "invalid" };
+    if (!same(sig, signCreateLink({ ...subject, ...preset }, exp, botToken))) return { ok: false, reason: "bad_signature" };
+  } else if (!same(sig, signCreateFormLink(subject, exp, botToken))) {
+    return { ok: false, reason: "bad_signature" };
+  }
   if (exp * 1000 <= now.getTime()) return { ok: false, reason: "expired" };
-  return { ok: true, value, expiresAt: new Date(exp * 1000) };
+  return { ok: true, value: subject, preset, expiresAt: new Date(exp * 1000) };
 }
 
 export interface WebLinkOptions {
@@ -95,6 +138,19 @@ export function webLinks(webUrl: string, opts: WebLinkOptions = {}) {
   const q = (params: Record<string, string>) => new URLSearchParams(params).toString();
   return {
     link: (nonce: string) => `${base}/link?${q({ nonce })}`,
+    /** Guided form: /newcircle with no arguments. */
+    createForm: (p: CreateLinkSubject) => {
+      if (!opts.botToken) throw new Error("webLinks: botToken is required to sign create links");
+      const exp = Math.floor((opts.now?.() ?? new Date()).getTime() / 1000) + CREATE_LINK_TTL_SECONDS;
+      return `${base}/create?${q({
+        chat: String(p.chatId),
+        by: String(p.createdBy),
+        wallet: p.wallet,
+        exp: String(exp),
+        sig: signCreateFormLink(p, exp, opts.botToken),
+      })}`;
+    },
+    /** Typed shortcut: settings fixed in the (signed) link. */
     create: (p: CreateLinkParams) => {
       if (!opts.botToken) throw new Error("webLinks: botToken is required to sign create links");
       const exp = Math.floor((opts.now?.() ?? new Date()).getTime() / 1000) + CREATE_LINK_TTL_SECONDS;
