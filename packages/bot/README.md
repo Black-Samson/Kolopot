@@ -13,13 +13,15 @@ Telegram adapter (grammY). It never touches Solana or Supabase directly: `create
 | Command | Where | What happens |
 |---|---|---|
 | `/start` | private chat | Welcome + "Link your wallet" (fresh 10-minute link). `/start join_<chat>` sends the join link (deep link from the group). |
-| `/newcircle <name> <amount> <members> <weekly\|monthly>` | group | Needs a linked wallet; refused while the group's circle is still running. Replies with a "Create the circle" link to `/create?…`. |
+| `/newcircle` | group | Needs a linked wallet; refused while the group's circle is still running. Replies with a **Create a circle** button to the guided form (`/create`, signed link with no preset settings). |
+| `/newcircle <name> <amount> <members> <weekly\|monthly>` | group | Shortcut: same checks, settings fixed in the signed link. |
 | `/join` | group | DMs the join link (or the link-wallet step first). If the bot can't DM yet, replies with a "Get my join link" button. |
-| `/pay` | group or private | Pay link with the share in USDC and ₦. Says if already paid / not a member / not started. In private chat it covers every circle you're in. |
+| `/pay` | group or private | **Pay with Phantom** (Phantom browse link to the pay page) + **Other ways to pay**, the share in USDC and ₦, then a Solana Pay QR image. Says if already paid / not a member / not started. In private chat it covers every circle you're in. |
 | `/status` | group | Round X of N, ✅/⏳ per member (@username if linked), whose turn, pot in USDC and ₦, dashboard link. |
 | `/faucet` | anywhere | Devnet only: 100 test USDC (+ a little SOL if the wallet is empty) to your linked wallet, once per 24 h. |
 | `/help` | anywhere | How it works. |
-| `/devattach <circle> [name]` | group, **dev runner only**, group admins only | Attaches an existing devnet circle to the group. |
+| `/devattach <circle> [name]` | group, **local dev only** (dev runner, or `next dev` through the tunnel), group admins only | Attaches an existing devnet circle to the group. |
+| `/devdetach` | same as above | Detaches the group's circle so a new one can be made. Nothing on-chain changes. |
 
 Every message is sent with `parse_mode: "HTML"` (wallets in `<code>`, "CoinGecko" as a link). A test checks that every message is valid Telegram HTML, including with names containing `<`, `&` or quotes.
 

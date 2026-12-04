@@ -53,8 +53,10 @@ and B = a second account or a friend). Each Telegram account links its own Phant
    Empty wallets also get 0.05 devnet SOL for fees. Once per wallet per 24 hours.
 3. **Link wallet B.** Same as step 1 with Telegram account B. In Phantom switch to Account 2 before
    connecting (if the page shows the old account, tap **Switch**). Then **Get 100 test USDC** again.
-4. **Create the circle (account A, in the group):** `/newcircle Test 5 2 weekly` → tap **Create the
-   circle** → Connect (Account 1) → **Create the circle** → approve. The group gets "🆕 Test is ready!".
+4. **Create the circle (account A, in the group):** send `/newcircle` → tap **Create a circle** →
+   connect (Account 1) → fill in the form (name, amount in ₦, 2 people, weekly) → check the summary →
+   **Create the circle** → approve. The group gets "🆕 … is ready!". (Shortcut: `/newcircle Test 5 2 weekly`.)
+   If the group already has a circle you don't want, a group admin can send `/devdetach` first.
 5. **Join with A:** on the success page tap **Take a seat myself** → approve. The group gets "took seat 1 of 2".
 6. **Join with B:** account B sends `/join` in the group → the bot DMs a link (if it can't, tap
    **Get my join link** and press Start) → open it, connect Account 2 → **Take seat 2** → approve.
@@ -66,18 +68,19 @@ and B = a second account or a friend). Each Telegram account links its own Phant
    "💰 Round 1 is done: … received the pot of 10.00 USDC" and "Round 2 of 2 starts now".
    Optional: pay and release round 2 the same way; the circle then shows as finished.
 
-## The same pay flow on iPhone (Phantom's in-app browser)
+## Paying on iPhone
 
-1. In Telegram on the iPhone, tap **Pay my share** in the group (or send `/pay`). The page opens
-   in Telegram's browser, which has no wallet, so it shows **Open in Phantom**.
-2. Tap **Open in Phantom**. Phantom opens the same page in its own browser and the
-   **Connect Phantom** button appears. Tap it, approve.
-3. Tap **Pay my share** → approve in Phantom → "Paid!" and the group is told.
-4. **Release the pot** works the same way once everyone has paid.
+`/pay` answers with **Pay with Phantom**, **Other ways to pay** and a QR code. Three ways to try
+(see DECISIONS.md for what is and isn't documented about each on iOS):
 
-Alternative from a PC screen: open the pay page on the PC, expand **Pay from another device
-(Solana Pay)** and scan the QR code with the Phantom app (scan button on its home screen). The page
-notices the payment by itself and the group is told.
+- **A. Pay with Phantom (button in Telegram):** Phantom opens the pay page in its own browser →
+  **Connect Phantom** the first time (later visits reconnect by themselves) → **Pay my share** → approve.
+- **B. Other ways to pay → Pay with Phantom (on the page):** a Solana Pay link: Phantom should open
+  with the payment ready, no connect step → approve. If nothing happens, use **Open in Phantom** under it.
+- **C. QR code:** with Telegram open on a computer, scan the QR image with the iPhone camera or
+  Phantom's scanner → approve.
+
+In every case the group is told "✅ … paid", even if no Kolopot page is open.
 
 ## If something goes wrong
 

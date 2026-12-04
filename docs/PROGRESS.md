@@ -34,3 +34,11 @@ Claude Code appends to this file at the end of each session (see "End-of-session
 - Checked: core 73 + bot 101 tests pass, `next build` and lint pass, no secret values in the client bundle. On devnet: create and contribute-with-reference transactions built by the server simulate successfully; build routes refuse wrong wallet / tampered link / already paid / round not complete; through the tunnel the pages load and the webhook refuses a wrong secret. Headless Chromium (desktop + iPhone 12 size): link, create, join and pay pages render with no JS errors.
 - Not yet done by a human: the full flow with real wallets in Telegram (see the test script). Migration 0002 must be applied first.
 - Next step: Prompt 9 (circle dashboard).
+
+## 2026-12-04 — Easier for non-crypto users (before Prompt 9)
+- Detached "Devnet test" (`G1JT…Zvt`) from the test group (mapping row only). New dev-only `/devdetach`.
+- `/newcircle` alone → **Create a circle** button → guided form: name, amount in ₦ (or USDC) converted live with CoinGecko, members with +/−, weekly/monthly, plain-English summary. Typed shortcut still works.
+- `/pay` → **Pay with Phantom** + **Other ways to pay** buttons and a Solana Pay QR image. Pay page on a phone: `solana:` **Pay with Phantom** first, "Open in Phantom" fallback. Server announces Solana Pay payments by itself.
+- Fixed: "Back to Telegram" linked to `t.me/@bot` (broken).
+- Checked: core 76 + bot 116 tests, typecheck, lint. Headless iPhone 12: form summary for ₦10,000 × 5 weekly at the live rate (₦1,355.11 → 7.38 USDC, pot ≈ 36.90 USDC); pay page shows the right buttons on phone vs desktop, no JS errors. Devnet: a form-mode create transaction simulates OK, bad settings refused with plain messages; a Solana Pay payment (no reference, no page) was found and recorded by the server.
+- Not verified yet (needs the iPhone): whether the `solana:` button opens Phantom from Telegram's browser on iOS.
