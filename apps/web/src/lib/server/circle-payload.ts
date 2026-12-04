@@ -1,0 +1,42 @@
+import "server-only";
+import { getChatForCircle, getCircle, getUsernamesForWallets, isFaucetConfigured, type CircleView } from "@kolopot/core";
+import { isTestToken, ngnRate } from "./circle-json";
+import { log } from "./telegram";
+
+/** Everything a page needs about a circle, read from the chain (+ names and the ₦ rate). */
+export async function circlePayload(address: string) {
+  const circle = await getCircle(address);
+  if (!circle) return null;
+  const [chat, names, rate] = await Promise.all([
+    getChatForCircle(address).catch((e: unknown) => (log(`chat lookup: ${String(e)}`), null)),
+    getUsernamesForWallets(circle.members.map((m) => m.wallet)).catch(() => new Map<string, string>()),
+    ngnRate(),
+  ]);
+  return {
+    circle: toCircleJson(circle, names),
+    name: chat?.name ?? null,
+    rate,
+    testToken: isTestToken(circle),
+    faucetEnabled: isFaucetConfigured(),
+  };
+}
+
+function toCircleJson(c: CircleView, names: Map<string, string>) {
+  return {
+    address: c.address,
+    admin: c.admin,
+    mint: c.mint,
+    status: c.status,
+    contributionAmount: c.contributionAmount.toString(),
+    maxMembers: c.maxMembers,
+    members: c.members.map((m) => ({ ...m, username: names.get(m.wallet) ?? null })),
+    seatsLeft: c.seatsLeft,
+    currentRound: c.currentRound,
+    totalRounds: c.totalRounds,
+    waitingOn: c.waitingOn,
+    roundComplete: c.roundComplete,
+    nextRecipient: c.nextRecipient,
+    potSize: c.potSize.toString(),
+    periodSeconds: c.periodSeconds,
+  };
+}
