@@ -1,7 +1,7 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { CheckCircle2, Gift, Send } from "lucide-react";
+import { CheckCircle2, Gift, Send, Smartphone } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
@@ -9,8 +9,8 @@ import { FaucetButton } from "@/components/kolopot/faucet-button";
 import { Members, TestTokenNote } from "@/components/kolopot/members";
 import { Money, RateNote } from "@/components/kolopot/money";
 import { Notice } from "@/components/kolopot/page-shell";
-import { SolanaPayQr } from "@/components/kolopot/solana-pay-qr";
-import { WalletPanel } from "@/components/kolopot/wallet-panel";
+import { SolanaPayQr, useSolanaPayRequest } from "@/components/kolopot/solana-pay-qr";
+import { useWalletEnvironment, WalletPanel } from "@/components/kolopot/wallet-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { api, shortWallet, type BuiltTxJson, type CircleJson } from "@/lib/client/api";
 import { useCircle } from "@/lib/client/use-circle";
@@ -39,11 +39,14 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
 
   const onQrPaid = useCallback(
     (signature: string) => {
-      toast.success("Payment received");
+      toast.success("Payment received! The group has been told.");
       void reportAndRefresh(signature);
     },
     [reportAndRefresh],
   );
+  const { mobile, installed } = useWalletEnvironment();
+  const payable = data?.circle.status === "active" && !data.circle.roundComplete;
+  const solanaPayUrl = useSolanaPayRequest(address, payable, onQrPaid);
 
   if (error && !data) return <Notice tone="error">{error}</Notice>;
   if (!data) return <p className="text-muted-foreground">Loading the circle…</p>;
@@ -135,6 +138,20 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
             </Button>
           ) : null}
         </div>
+      ) : mobile && installed.length === 0 && !publicKey && solanaPayUrl ? (
+        // Phone, outside a wallet app (Telegram's browser, Safari): Solana Pay first. The wallet
+        // app opens with the transaction ready; no connect step. Fallback: reopen this page
+        // inside Phantom, where the normal button works.
+        <div className="flex flex-col gap-3">
+          <a href={solanaPayUrl.toString()} className={buttonVariants({ size: "lg" })}>
+            <Smartphone /> Pay with Phantom
+          </a>
+          <p className="text-sm text-muted-foreground">
+            Opens your wallet app with the payment ready to approve. No need to connect first. This page and the group
+            update by themselves when it lands.
+          </p>
+          <WalletPanel primary={false} mobileIntro="Nothing happened? Open this page inside your wallet app instead:" />
+        </div>
       ) : (
         <div className="flex flex-col gap-3">
           <WalletPanel />
@@ -157,7 +174,8 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
               {data.faucetEnabled && me ? <FaucetButton wallet={me} onDone={() => void refresh()} /> : null}
             </>
           ) : null}
-          <SolanaPayQr circle={address} onPaid={onQrPaid} />
+          {/* On a computer, the QR is the easy way to pay with the phone app. */}
+          {solanaPayUrl && !mine?.paid ? <SolanaPayQr url={solanaPayUrl} open={!mobile && !publicKey} /> : null}
         </div>
       )}
 
