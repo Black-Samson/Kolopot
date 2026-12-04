@@ -109,6 +109,13 @@ export function welcome(input: { linkedWallet: string | null; linkUrl: string })
   );
 }
 
+export function walletLinked(input: { wallet: string; faucet: boolean }): Message {
+  return msg(
+    `✅ Your wallet <code>${shortWallet(input.wallet)}</code> is now linked to your Telegram account.\n\nGo back to your group and use /join to take a seat, or /pay when it's your round.` +
+      (input.faucet ? "\nTrying it out? Send /faucet to get 100 test USDC." : ""),
+  );
+}
+
 export function startInGroup(botUsername: string): Message {
   return msg("Hi! To link your wallet, open a private chat with me and tap Start.", [
     { text: "Open a private chat", url: `https://t.me/${botUsername}?start=link` },

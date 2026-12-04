@@ -3,5 +3,13 @@ export { createBot, createSender, COMMANDS, type CreateBotOptions, type Sender }
 export { createNotifier, type Notifier } from "./notify";
 export { createCore, type BotCore } from "./core";
 export { parseBotConfig, redact, type BotConfig } from "./config";
-export { canUseUrlButtons, parseNewCircleArgs, webLinks } from "./links";
+export {
+  canUseUrlButtons,
+  CREATE_LINK_TTL_SECONDS,
+  parseNewCircleArgs,
+  verifyCreateLink,
+  webLinks,
+  type CreateLinkParams,
+  type VerifiedCreateLink,
+} from "./links";
 export * as messages from "./messages";
