@@ -1,0 +1,72 @@
+// Browser-side types and fetch helper for Kolopot's API routes. Amounts arrive as strings
+// (base units) and stay integers (bigint) until they're displayed.
+
+export interface RateJson {
+  ngnPerUsdc: number;
+  asOf: string;
+  attribution: { text: string; url: string };
+}
+
+export interface MemberJson {
+  wallet: string;
+  slot: number;
+  paid: boolean;
+  received: boolean;
+  isNextRecipient: boolean;
+  /** Telegram @username if they linked and have one. */
+  username: string | null;
+}
+
+export interface CircleJson {
+  address: string;
+  admin: string;
+  mint: string;
+  status: "open" | "active" | "completed";
+  contributionAmount: string;
+  maxMembers: number;
+  members: MemberJson[];
+  seatsLeft: number;
+  currentRound: number;
+  totalRounds: number;
+  waitingOn: string[];
+  roundComplete: boolean;
+  nextRecipient: string | null;
+  potSize: string;
+  periodSeconds: number;
+}
+
+export interface CirclePayload {
+  circle: CircleJson;
+  name: string | null;
+  rate: RateJson | null;
+  testToken: boolean;
+  faucetEnabled: boolean;
+}
+
+export interface BuiltTxJson {
+  transaction: string;
+  blockhash: string;
+  lastValidBlockHeight: number;
+  circle?: string;
+}
+
+export class ApiError extends Error {}
+
+/** fetch + JSON; throws ApiError with the server's plain-English message on failure. */
+export async function api<T>(path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, body === undefined ? { cache: "no-store" } : {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError("Couldn't reach Kolopot. Check your internet connection and try again.");
+  }
+  const data = (await res.json().catch(() => null)) as (T & { ok?: boolean; message?: string }) | null;
+  if (!res.ok || !data || data.ok === false) throw new ApiError(data?.message ?? "Something went wrong. Please try again.");
+  return data;
+}
+
+export const shortWallet = (w: string) => (w.length > 10 ? `${w.slice(0, 4)}…${w.slice(-4)}` : w);
