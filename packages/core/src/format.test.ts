@@ -85,3 +85,22 @@ describe("naira", () => {
     expect(formatRateAsOf(new Date("2026-12-03T13:05:00Z"))).toBe("rate as of 3 Dec 2026, 14:05 WAT");
   });
 });
+
+describe("naira input", () => {
+  it("converts typed naira to whole-cent USDC base units", async () => {
+    const { ngnToUsdcBase } = await import("./format");
+    // ₦10,000 at ₦1,357.10 per USDC = 7.3687… → 7.37 USDC
+    expect(ngnToUsdcBase(10_000, 1357.1)).toBe(7_370_000n);
+    expect(ngnToUsdcBase(5, 1357.1)).toBeNull(); // < 0.01 USDC after rounding
+    expect(ngnToUsdcBase(0, 1357.1)).toBeNull();
+    expect(ngnToUsdcBase(10_000, 0)).toBeNull();
+  });
+  it("parses typed naira", async () => {
+    const { parseNgn } = await import("./format");
+    expect(parseNgn("10,000")).toBe(10_000);
+    expect(parseNgn("₦ 2500.50")).toBe(2500.5);
+    expect(parseNgn("abc")).toBeNull();
+    expect(parseNgn("-5")).toBeNull();
+    expect(parseNgn("1.234")).toBeNull();
+  });
+});

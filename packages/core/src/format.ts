@@ -87,3 +87,23 @@ export function formatRateAsOf(when: Date): string {
 export function formatUsdcAndNgn(baseUnits: bigint, ngnPerUsdc: number): string {
   return `${formatUsdcWithUnit(baseUnits)} (≈ ${formatNgn(usdcToNgn(baseUnits, ngnPerUsdc))})`;
 }
+
+/**
+ * Naira typed by a user → USDC base units, rounded to whole cents (on-chain amounts are fixed
+ * in USDC; we keep them to 2 decimals so they read cleanly). Returns null for anything that
+ * isn't a positive number or rounds to less than 0.01 USDC.
+ */
+export function ngnToUsdcBase(naira: number, ngnPerUsdc: number): bigint | null {
+  if (!Number.isFinite(naira) || naira <= 0 || !Number.isFinite(ngnPerUsdc) || ngnPerUsdc <= 0) return null;
+  const cents = Math.round((naira / ngnPerUsdc) * 100);
+  if (cents < 1 || !Number.isSafeInteger(cents)) return null;
+  return BigInt(cents) * 10_000n;
+}
+
+/** Parse a typed naira amount ("10,000", "₦10000.50"). null if it isn't a positive number. */
+export function parseNgn(input: string): number | null {
+  const s = input.trim().replace(/[₦,\s]/g, "");
+  if (!/^\d+(\.\d{0,2})?$/.test(s)) return null;
+  const n = Number(s);
+  return n > 0 ? n : null;
+}
