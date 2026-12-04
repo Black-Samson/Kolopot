@@ -23,3 +23,14 @@ Claude Code appends to this file at the end of each session (see "End-of-session
 - Local testing: `pnpm --filter @kolopot/bot dev` (long polling, no deployment) with dev-only `/devattach`. Checked: it starts, registers the command menu, and `/status` for the devnet test circle `G1JTiPLjcm3qCLLwKQVzaakiyaS43MAZGhxNJaGonZvt` renders from real chain + CoinGecko data.
 - Links point at `NEXT_PUBLIC_WEB_URL`; the pages don't exist yet (Prompt 8).
 - Next step: Prompt 8 (web pages, webhook, Solana Pay).
+
+## 2026-12-03 — Prompt 8: web app, webhook, link / create / join / pay
+- API routes: `/api/telegram` (webhook, secret header checked), `/api/link`, `/api/tx/build`, `/api/circles/[circle]`, `/api/circles/confirm`, `/api/tx/confirmed`, `/api/pay/[circle]` (Solana Pay), `/api/faucet`, `/api/rates`.
+- Pages (plain styling; design pass is Prompt 10): `/link`, `/create`, `/c/[circle]/join`, `/c/[circle]/pay` (wallet pay, Solana Pay QR, release the pot), minimal `/c/[circle]`.
+- Signed `/newcircle` links + on-chain admin check before a circle is attached to a group (closes the Prompt 7 gap).
+- Devnet faucet: `faucet:setup` created faucet key `HuqdxmMG…XgQbi` and test mint `4bdrC2K4…kypX` (6 decimals). `/faucet` command and "Get 100 test USDC" button.
+- Group notices for new circles and joins; tests check every bot message is valid Telegram HTML.
+- Local testing: `pnpm dev:web` + `pnpm dev:tunnel` (cloudflared quick tunnel, webhook set automatically). See `docs/LOCAL-TESTING.md`.
+- Checked: core 73 + bot 101 tests pass, `next build` and lint pass, no secret values in the client bundle. On devnet: create and contribute-with-reference transactions built by the server simulate successfully; build routes refuse wrong wallet / tampered link / already paid / round not complete; through the tunnel the pages load and the webhook refuses a wrong secret. Headless Chromium (desktop + iPhone 12 size): link, create, join and pay pages render with no JS errors.
+- Not yet done by a human: the full flow with real wallets in Telegram (see the test script). Migration 0002 must be applied first.
+- Next step: Prompt 9 (circle dashboard).
