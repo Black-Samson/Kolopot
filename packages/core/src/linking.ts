@@ -264,3 +264,8 @@ export async function verifyAndLink(
 export async function getLinkedWallet(telegramUserId: number, opts: Pick<LinkOptions, "store"> = {}): Promise<string | null> {
   return (opts.store ?? getDefaultStore()).getWallet(TelegramUserId.parse(telegramUserId));
 }
+
+/** True if some chat user has linked this wallet. */
+export async function isWalletLinked(wallet: string, opts: Pick<LinkOptions, "store"> = {}): Promise<boolean> {
+  return (await (opts.store ?? getDefaultStore()).findUserByWallet(wallet)) !== null;
+}

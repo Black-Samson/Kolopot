@@ -65,3 +65,28 @@ describe("parseConfig", () => {
     ).toThrow(/must be a Supabase secret key/);
   });
 });
+
+describe("parseConfig: cluster, test mint and faucet", () => {
+  it("reads them when set", () => {
+    const c = parseConfig({
+      ...base,
+      NEXT_PUBLIC_SOLANA_CLUSTER: "devnet",
+      NEXT_PUBLIC_TEST_USDC_MINT: "G1JTiPLjcm3qCLLwKQVzaakiyaS43MAZGhxNJaGonZvt",
+      FAUCET_SECRET_KEY: "x".repeat(64),
+    });
+    expect(c.solana.cluster).toBe("devnet");
+    expect(c.solana.testUsdcMint?.toBase58()).toBe("G1JTiPLjcm3qCLLwKQVzaakiyaS43MAZGhxNJaGonZvt");
+    expect(c.faucet).not.toBeNull();
+  });
+
+  it("leaves them off when unset or placeholders", () => {
+    const c = parseConfig({ ...base, FAUCET_SECRET_KEY: "your_faucet_secret_key_here" });
+    expect(c.solana.cluster).toBeNull();
+    expect(c.solana.testUsdcMint).toBeNull();
+    expect(c.faucet).toBeNull();
+  });
+
+  it("rejects an unknown cluster", () => {
+    expect(() => parseConfig({ ...base, NEXT_PUBLIC_SOLANA_CLUSTER: "mainnet" })).toThrow(/NEXT_PUBLIC_SOLANA_CLUSTER/);
+  });
+});

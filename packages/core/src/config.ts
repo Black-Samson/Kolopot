@@ -48,6 +48,13 @@ const EnvSchema = z.object({
   SOLANA_RPC_URL: z.url().default("https://api.devnet.solana.com"),
   NEXT_PUBLIC_KOLOPOT_PROGRAM_ID: publicKey,
   NEXT_PUBLIC_USDC_MINT: publicKey,
+  // "devnet" | "testnet" | "mainnet-beta". The faucet only runs when this is "devnet" AND the
+  // RPC's genesis hash is devnet's.
+  NEXT_PUBLIC_SOLANA_CLUSTER: optional(z.enum(["devnet", "testnet", "mainnet-beta"])),
+  // Devnet test-USDC mint (6 decimals) that the faucet mints from. New circles use it when set.
+  NEXT_PUBLIC_TEST_USDC_MINT: optional(publicKey),
+  // Secret key of the test mint's mint authority (base58, or a JSON byte array). Server only.
+  FAUCET_SECRET_KEY: optional(z.string().min(32)),
 
   COINGECKO_BASE_URL: z.url().default("https://pro-api.coingecko.com/api/v3"),
   COINGECKO_API_KEY_HEADER: z.string().min(1).default("x-cg-pro-api-key"),
@@ -67,7 +74,13 @@ export interface CoreConfig {
     rpcUrl: string;
     programId: PublicKey;
     usdcMint: PublicKey;
+    /** As configured; null if unset. Never trust it alone for safety checks (see faucet.ts). */
+    cluster: "devnet" | "testnet" | "mainnet-beta" | null;
+    /** Devnet test-USDC mint, or null. */
+    testUsdcMint: PublicKey | null;
   };
+  /** Devnet faucet signer. null unless FAUCET_SECRET_KEY is set. Never log it. */
+  faucet: { secretKey: string } | null;
   coingecko: {
     baseUrl: string;
     apiKeyHeader: string;
@@ -96,7 +109,11 @@ export function parseConfig(env: Record<string, string | undefined>): CoreConfig
       rpcUrl: e.SOLANA_RPC_URL,
       programId: new PublicKey(e.NEXT_PUBLIC_KOLOPOT_PROGRAM_ID),
       usdcMint: new PublicKey(e.NEXT_PUBLIC_USDC_MINT),
+      // Validated by the enum above; optional() only widens the inferred type.
+      cluster: (e.NEXT_PUBLIC_SOLANA_CLUSTER as CoreConfig["solana"]["cluster"] | undefined) ?? null,
+      testUsdcMint: e.NEXT_PUBLIC_TEST_USDC_MINT ? new PublicKey(e.NEXT_PUBLIC_TEST_USDC_MINT) : null,
     },
+    faucet: e.FAUCET_SECRET_KEY ? { secretKey: e.FAUCET_SECRET_KEY } : null,
     coingecko: {
       baseUrl: e.COINGECKO_BASE_URL.replace(/\/+$/, ""),
       apiKeyHeader: e.COINGECKO_API_KEY_HEADER,
