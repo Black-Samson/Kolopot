@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { MAX_MEMBERS, MIN_MEMBERS, parseUsdc } from "@kolopot/core";
 import { PublicKey } from "@solana/web3.js";
 import { MONTH_SECONDS, WEEK_SECONDS } from "./messages";
+export { phantomBrowseLink } from "./phantom";
 
 /** A circle's settings, as the admin chose them. `amount` is per member per round, in USDC base units. */
 export interface CircleSettings {
@@ -138,6 +139,11 @@ export function webLinks(webUrl: string, opts: WebLinkOptions = {}) {
   const q = (params: Record<string, string>) => new URLSearchParams(params).toString();
   return {
     link: (nonce: string) => `${base}/link?${q({ nonce })}`,
+    /**
+     * Solana Pay transaction request for paying a share. No query string, so per the spec the
+     * link needs no extra encoding. The server adds a fresh reference key to each transaction.
+     */
+    solanaPay: (circle: string) => `solana:${base}/api/pay/${circle}`,
     /** Guided form: /newcircle with no arguments. */
     createForm: (p: CreateLinkSubject) => {
       if (!opts.botToken) throw new Error("webLinks: botToken is required to sign create links");

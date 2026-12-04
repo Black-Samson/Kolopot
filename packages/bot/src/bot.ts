@@ -1,6 +1,7 @@
 // The Telegram bot. Works the same with a webhook (Next.js route, production) and with long
 // polling (scripts/dev.ts, local testing). All data goes through the BotCore passed in.
-import { Bot, BotError, GrammyError, InlineKeyboard, type Api, type Context } from "grammy";
+import { Bot, BotError, GrammyError, InlineKeyboard, InputFile, type Api, type Context } from "grammy";
+import QRCode from "qrcode";
 import type { ChatCircle, CircleView } from "@kolopot/core";
 import { redact, type BotConfig } from "./config";
 import type { BotCore } from "./core";
@@ -50,6 +51,11 @@ export function createSender(api: Api, webUrl: string): Sender {
         link_preview_options: { is_disabled: true },
         ...(reply_markup ? { reply_markup } : {}),
       });
+      // A QR is only useful if a phone can reach the server (not on localhost).
+      if (message.qr && buttons) {
+        const png = await QRCode.toBuffer(message.qr.data, { type: "png", width: 512, margin: 2, errorCorrectionLevel: "M" });
+        await api.sendPhoto(chatId, new InputFile(png, "kolopot-pay.png"), { caption: message.qr.caption, parse_mode: "HTML" });
+      }
     },
   };
 }
@@ -204,10 +210,12 @@ export function createBot(core: BotCore, opts: CreateBotOptions): Bot {
       const names = await core.getUsernamesForWallets(circle.waitingOn);
       return M.alreadyPaid({ name: row.name, circle, names });
     }
+    const payUrl = links.pay(row.circle);
     return M.payPrompt({
       name: row.name,
       circle,
-      payUrl: links.pay(row.circle),
+      payUrl,
+      solanaPayUrl: links.solanaPay(row.circle),
       rate: await core.getNgnRate(),
       testToken: testToken(circle),
     });

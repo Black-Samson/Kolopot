@@ -42,6 +42,7 @@ interface Setup {
 
 function setup(s: Setup = {}) {
   const sent: Array<{ chatId: number; text: string; buttons: string[]; parseMode: unknown }> = [];
+  const photos: Array<{ chatId: number; caption: string }> = [];
   const faucetCalls: string[] = [];
   const attached: unknown[] = [];
   const detached: unknown[] = [];
@@ -102,6 +103,12 @@ function setup(s: Setup = {}) {
       });
       return { ok: true, result: { message_id: sent.length, date: 0, chat: { id: chatId, type: "private" } } } as never;
     }
+    if (method === "sendPhoto") {
+      const problems = telegramHtmlProblems(String(p.caption));
+      if (problems.length) throw new Error(`Telegram would reject this caption (${problems.join("; ")})`);
+      photos.push({ chatId: Number(p.chat_id), caption: String(p.caption) });
+      return { ok: true, result: { message_id: 1000 + photos.length, date: 0, chat: { id: Number(p.chat_id), type: "private" } } } as never;
+    }
     if (method === "getChatMember") {
       return { ok: true, result: { status: s.chatAdmin ? "administrator" : "member", user: { id: ADA } } } as never;
     }
@@ -126,7 +133,7 @@ function setup(s: Setup = {}) {
     return bot.handleUpdate(update);
   };
 
-  return { bot, send, sent, attached, detached, logs, faucetCalls };
+  return { bot, send, sent, photos, attached, detached, logs, faucetCalls };
 }
 
 describe("/start", () => {
@@ -274,7 +281,14 @@ describe("/pay", () => {
     await t.send("/pay");
     expect(t.sent[0]?.text).toContain("Your share: 10.00 USDC (≈ ₦13,555.20)");
     expect(t.sent[0]?.text).toContain("CoinGecko");
-    expect(t.sent[0]?.buttons).toEqual([`Pay my share -> https://kolopot.example/c/${CIRCLE}/pay`]);
+    const page = `https://kolopot.example/c/${CIRCLE}/pay`;
+    expect(t.sent[0]?.buttons).toEqual([
+      `Pay with Phantom -> https://phantom.com/ul/browse/${encodeURIComponent(page)}?ref=${encodeURIComponent("https://kolopot.example")}`,
+      `Other ways to pay -> ${page}`,
+    ]);
+    // …followed by the Solana Pay QR code as a photo.
+    expect(t.photos).toHaveLength(1);
+    expect(t.photos[0]?.caption).toContain("Solana Pay");
   });
 
   it("tells a member who already paid", async () => {
@@ -287,7 +301,7 @@ describe("/pay", () => {
     const t = setup({ wallets: { [ADA]: W.chi } });
     await t.send("/pay", "private");
     expect(t.sent[0]?.chatId).toBe(ADA);
-    expect(t.sent[0]?.buttons[0]).toContain("/pay");
+    expect(t.sent[0]?.buttons[1]).toContain("/pay");
   });
 
   it("says when the user isn't a member", async () => {

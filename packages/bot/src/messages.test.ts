@@ -143,7 +143,8 @@ describe("notifications", () => {
   it("reminder lists everyone still unpaid with a pay button", () => {
     const m = M.reminderNotice({ name: null, circle: activeCircle(), names, rate: RATE, payUrl: "https://k.example/p" });
     expect(m.text).toContain("round 2 of your circle is still waiting on @chi&lt;b&gt;");
-    expect(m.buttons[0]).toEqual({ text: "Pay my share", url: "https://k.example/p" });
+    expect(m.buttons[0]?.url).toBe(`https://phantom.com/ul/browse/${encodeURIComponent("https://k.example/p")}?ref=${encodeURIComponent("https://k.example")}`);
+    expect(m.buttons[1]).toEqual({ text: "Other ways to pay", url: "https://k.example/p" });
   });
 });
 
@@ -162,7 +163,7 @@ describe("every message is valid Telegram HTML", () => {
     ["circleAlreadyRunning", M.circleAlreadyRunning(nasty)],
     ["newCircleReady", M.newCircleReady({ name: nasty, amount: TEN_USDC, members: 3, periodSeconds: M.WEEK_SECONDS, adminName: nasty, createUrl: url, rate: RATE })],
     ["joinInvite", M.joinInvite({ name: nasty, circle: c, joinUrl: url, rate: RATE })],
-    ["payPrompt", M.payPrompt({ name: nasty, circle: c, payUrl: url, rate: null, testToken: true })],
+    ["payPrompt", M.payPrompt({ name: nasty, circle: c, payUrl: url, solanaPayUrl: "solana:https://k.example/api/pay/x", rate: null, testToken: true })],
     ["alreadyPaid", M.alreadyPaid({ name: nasty, circle: c, names })],
     ["status", M.status({ name: nasty, circle: c, names, rate: RATE, dashboardUrl: url, testToken: true })],
     ["contributionNotice", M.contributionNotice({ name: nasty, circle: c, payer: W.chi, names })],

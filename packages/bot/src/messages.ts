@@ -3,6 +3,7 @@
 //
 // Tone: short, plain English, friendly. Say "pot", "round", "your turn", "link your wallet".
 // Avoid "transaction", "PDA", "sign", "on-chain" unless there's no plain way to say it.
+import { phantomBrowseLink } from "./phantom";
 import {
   COINGECKO_ATTRIBUTION,
   formatNgn,
@@ -17,10 +18,18 @@ export interface Button {
   url: string;
 }
 
+/** Pay buttons for group posts: Phantom first (opens the pay page inside Phantom), then the page itself. */
+const payButtons = (payUrl: string): Button[] => [
+  { text: "Pay with Phantom", url: phantomBrowseLink(payUrl) },
+  { text: "Other ways to pay", url: payUrl },
+];
+
 export interface Message {
   /** Telegram HTML. */
   text: string;
   buttons: Button[];
+  /** Sent as a QR code image right after the text (only when the web URL is public). */
+  qr?: { data: string; caption: string };
 }
 
 /** ₦ per USDC from CoinGecko, or null when it couldn't be fetched (we then say so). */
@@ -235,21 +244,28 @@ export function payPrompt(input: {
   name: string | null;
   circle: CircleView;
   payUrl: string;
+  solanaPayUrl: string;
   rate: NgnRate;
   testToken: boolean;
 }): Message {
   const c = input.circle;
-  return msg(
-    [
-      `Pay round ${c.currentRound + 1} of ${c.totalRounds} for ${circleName(input.name)}`,
-      `Your share: ${money(c.contributionAmount, input.rate)}`,
-      "",
-      "Tap below to pay from your linked wallet.",
-    ].join("\n") +
+  return {
+    text:
+      [
+        `Pay round ${c.currentRound + 1} of ${c.totalRounds} for ${circleName(input.name)}`,
+        `Your share: ${money(c.contributionAmount, input.rate)}`,
+        "",
+        "<b>On your phone:</b> tap <b>Pay with Phantom</b>, then approve.",
+        "<b>Telegram on a computer?</b> Scan the QR code below with your phone's camera or Phantom's scanner.",
+      ].join("\n") +
       (input.testToken ? TEST_TOKEN_NOTE : "") +
       rateFooter(input.rate),
-    [{ text: "Pay my share", url: input.payUrl }],
-  );
+    buttons: payButtons(input.payUrl),
+    qr: {
+      data: input.solanaPayUrl,
+      caption: `Solana Pay: scan to pay your share of ${circleName(input.name)}. The group is told when it lands.`,
+    },
+  };
 }
 
 export function alreadyPaid(input: { name: string | null; circle: CircleView; names: Map<string, string> }): Message {
@@ -394,7 +410,7 @@ export function reminderNotice(input: {
   return msg(
     `⏰ Reminder: round ${c.currentRound + 1} of ${circleName(input.name)} is still waiting on ${waiting}.\nEach share is ${money(c.contributionAmount, input.rate)}. The pot goes out once everyone has paid.` +
       rateFooter(input.rate),
-    [{ text: "Pay my share", url: input.payUrl }],
+    payButtons(input.payUrl),
   );
 }
 
@@ -432,7 +448,7 @@ export function memberJoinedNotice(input: {
   return msg(
     `${head}\n\n🚀 The circle is full and round 1 of ${c.totalRounds} has started! Everyone pays ${money(c.contributionAmount, input.rate)}. The first pot goes to ${first}.\nUse /pay to pay your share.` +
       rateFooter(input.rate),
-    [{ text: "Pay my share", url: input.payUrl }],
+    payButtons(input.payUrl),
   );
 }
 

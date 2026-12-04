@@ -19,10 +19,12 @@
     "@kolopot/core": "workspace:*",
     "@solana/web3.js": "^1.99.0",
     "grammy": "^1.48.0",
+    "qrcode": "^1.5.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "@types/qrcode": "^1.5.6",
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
