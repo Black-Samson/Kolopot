@@ -22,7 +22,7 @@ export interface Notifier {
 
 export function createNotifier(core: BotCore, config: BotConfig, deps: { api?: Api; sender?: Sender } = {}): Notifier {
   const sender = deps.sender ?? createSender(deps.api ?? new Api(config.token), config.webUrl);
-  const links = webLinks(config.webUrl);
+  const links = webLinks(config.webUrl, { botToken: config.token });
 
   /** The chat this circle belongs to and its current on-chain state. */
   async function load(address: string): Promise<{ chatId: number; name: string | null; circle: CircleView } | null> {

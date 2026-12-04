@@ -1,22 +1,104 @@
-// Web links the bot hands out, and parsing of /newcircle arguments. Pure functions.
+// Web links the bot hands out, signed /newcircle links, and parsing of /newcircle arguments.
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { MAX_MEMBERS, MIN_MEMBERS, parseUsdc } from "@kolopot/core";
+import { PublicKey } from "@solana/web3.js";
 import { MONTH_SECONDS, WEEK_SECONDS } from "./messages";
 
-export function webLinks(webUrl: string) {
+/** What /newcircle hands to the create page. */
+export interface CreateLinkParams {
+  name: string;
+  amount: bigint;
+  members: number;
+  periodSeconds: number;
+  /** Group chat where /newcircle was sent. */
+  chatId: number;
+  /** Telegram user who sent it. */
+  createdBy: number;
+  /** That user's linked wallet when they sent it: the only wallet allowed to be the admin. */
+  wallet: string;
+}
+
+/** Create links work for 24 hours. */
+export const CREATE_LINK_TTL_SECONDS = 24 * 60 * 60;
+
+// /newcircle links are signed with a key derived from the bot token (HMAC), so the confirm
+// route can tell that *this bot* issued the link to `createdBy` in `chatId` with exactly these
+// parameters. Without it, anyone could hand-edit chat/by in the URL and attach a circle to
+// someone else's group. The key never leaves the server.
+const createKey = (botToken: string) => createHmac("sha256", botToken).update("kolopot:create-link:v1").digest();
+
+const canonical = (p: CreateLinkParams, exp: number) =>
+  JSON.stringify(["v1", p.name, p.amount.toString(), p.members, p.periodSeconds, p.chatId, p.createdBy, p.wallet, exp]);
+
+export function signCreateLink(p: CreateLinkParams, exp: number, botToken: string): string {
+  return createHmac("sha256", createKey(botToken)).update(canonical(p, exp)).digest("base64url");
+}
+
+export type VerifiedCreateLink =
+  | { ok: true; value: CreateLinkParams; expiresAt: Date }
+  | { ok: false; reason: "invalid" | "expired" | "bad_signature" };
+
+const int = (v: string | null) => (v !== null && /^-?\d+$/.test(v) ? Number(v) : NaN);
+
+/** Check a /create query string: every field present and sane, signature valid, not expired. */
+export function verifyCreateLink(query: URLSearchParams, botToken: string, now: Date = new Date()): VerifiedCreateLink {
+  const name = query.get("name") ?? "";
+  const amountText = query.get("amount") ?? "";
+  const members = int(query.get("members"));
+  const periodSeconds = int(query.get("period"));
+  const chatId = int(query.get("chat"));
+  const createdBy = int(query.get("by"));
+  const wallet = query.get("wallet") ?? "";
+  const exp = int(query.get("exp"));
+  const sig = query.get("sig") ?? "";
+
+  let validWallet = false;
+  try {
+    validWallet = new PublicKey(wallet).toBase58() === wallet;
+  } catch {
+    validWallet = false;
+  }
+  const amount = /^\d{1,19}$/.test(amountText) ? BigInt(amountText) : 0n;
+  if (
+    !name ||
+    name.length > MAX_NAME_LENGTH ||
+    amount <= 0n ||
+    amount > MAX_AMOUNT_USDC ||
+    !(members >= MIN_MEMBERS && members <= MAX_MEMBERS) ||
+    !(periodSeconds > 0) ||
+    !Number.isSafeInteger(chatId) ||
+    chatId === 0 ||
+    !(Number.isSafeInteger(createdBy) && createdBy > 0) ||
+    !validWallet ||
+    !Number.isSafeInteger(exp) ||
+    !sig
+  ) {
+    return { ok: false, reason: "invalid" };
+  }
+
+  const value: CreateLinkParams = { name, amount, members, periodSeconds, chatId, createdBy, wallet };
+  const expected = Buffer.from(signCreateLink(value, exp, botToken));
+  const given = Buffer.from(sig);
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return { ok: false, reason: "bad_signature" };
+  if (exp * 1000 <= now.getTime()) return { ok: false, reason: "expired" };
+  return { ok: true, value, expiresAt: new Date(exp * 1000) };
+}
+
+export interface WebLinkOptions {
+  /** Needed for create links (they're signed). */
+  botToken?: string;
+  now?: () => Date;
+}
+
+export function webLinks(webUrl: string, opts: WebLinkOptions = {}) {
   const base = webUrl.replace(/\/+$/, "");
   const q = (params: Record<string, string>) => new URLSearchParams(params).toString();
   return {
     link: (nonce: string) => `${base}/link?${q({ nonce })}`,
-    create: (p: {
-      name: string;
-      amount: bigint;
-      members: number;
-      periodSeconds: number;
-      chatId: number;
-      createdBy: number;
-      wallet: string;
-    }) =>
-      `${base}/create?${q({
+    create: (p: CreateLinkParams) => {
+      if (!opts.botToken) throw new Error("webLinks: botToken is required to sign create links");
+      const exp = Math.floor((opts.now?.() ?? new Date()).getTime() / 1000) + CREATE_LINK_TTL_SECONDS;
+      return `${base}/create?${q({
         name: p.name,
         amount: p.amount.toString(),
         members: String(p.members),
@@ -24,7 +106,10 @@ export function webLinks(webUrl: string) {
         chat: String(p.chatId),
         by: String(p.createdBy),
         wallet: p.wallet,
-      })}`,
+        exp: String(exp),
+        sig: signCreateLink(p, exp, opts.botToken),
+      })}`;
+    },
     dashboard: (circle: string) => `${base}/c/${circle}`,
     join: (circle: string) => `${base}/c/${circle}/join`,
     pay: (circle: string) => `${base}/c/${circle}/pay`,

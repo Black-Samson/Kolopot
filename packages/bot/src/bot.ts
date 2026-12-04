@@ -60,7 +60,7 @@ export function createBot(core: BotCore, opts: CreateBotOptions): Bot {
   const { config } = opts;
   const log = (m: string) => (opts.log ?? console.error)(redact(m, config.token));
   const bot = new Bot(config.token);
-  const links: WebLinks = webLinks(config.webUrl);
+  const links: WebLinks = webLinks(config.webUrl, { botToken: config.token });
   const sender = createSender(bot.api, config.webUrl);
 
   const reply = (ctx: Context, message: M.Message) => sender.send(ctx.chat!.id, message);

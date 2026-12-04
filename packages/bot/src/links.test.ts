@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canUseUrlButtons, parseNewCircleArgs, webLinks } from "./links";
+import { canUseUrlButtons, CREATE_LINK_TTL_SECONDS, parseNewCircleArgs, verifyCreateLink, webLinks } from "./links";
 import { MONTH_SECONDS, WEEK_SECONDS } from "./messages";
 
 describe("parseNewCircleArgs", () => {
@@ -36,28 +36,75 @@ describe("parseNewCircleArgs", () => {
   });
 });
 
+const TOKEN = "123456:TEST_ONLY_not_a_real_token_abcdefghijklmnop";
+const NOW = new Date("2026-12-03T12:00:00Z");
+const WALLET = "BrkdMBaD68B8Zcgpixz2Z1voSqwRsoUBHzcwZTE9mVAi";
+const PARAMS = { name: "A & B", amount: 10_000_000n, members: 5, periodSeconds: WEEK_SECONDS, chatId: -100123, createdBy: 42, wallet: WALLET };
+
 describe("webLinks", () => {
-  const l = webLinks("https://kolopot.example/");
+  const l = webLinks("https://kolopot.example/", { botToken: TOKEN, now: () => NOW });
   it("builds page links", () => {
     expect(l.link("abc")).toBe("https://kolopot.example/link?nonce=abc");
     expect(l.pay("C1")).toBe("https://kolopot.example/c/C1/pay");
     expect(l.join("C1")).toBe("https://kolopot.example/c/C1/join");
     expect(l.dashboard("C1")).toBe("https://kolopot.example/c/C1");
   });
-  it("encodes create parameters", () => {
-    const u = new URL(
-      l.create({ name: "A & B", amount: 10_000_000n, members: 5, periodSeconds: WEEK_SECONDS, chatId: -100123, createdBy: 42, wallet: "W1" }),
-    );
+  it("encodes create parameters with an expiry and a signature", () => {
+    const u = new URL(l.create(PARAMS));
     expect(u.pathname).toBe("/create");
-    expect(Object.fromEntries(u.searchParams)).toEqual({
+    const { sig, ...rest } = Object.fromEntries(u.searchParams);
+    expect(rest).toEqual({
       name: "A & B",
       amount: "10000000",
       members: "5",
       period: String(WEEK_SECONDS),
       chat: "-100123",
       by: "42",
-      wallet: "W1",
+      wallet: WALLET,
+      exp: String(NOW.getTime() / 1000 + CREATE_LINK_TTL_SECONDS),
     });
+    expect(sig).toMatch(/^[\w-]{43}$/);
+  });
+  it("refuses to build an unsigned create link", () => {
+    expect(() => webLinks("https://kolopot.example").create(PARAMS)).toThrow(/botToken/);
+  });
+});
+
+describe("verifyCreateLink", () => {
+  const q = () => new URL(webLinks("https://k.example", { botToken: TOKEN, now: () => NOW }).create(PARAMS)).searchParams;
+
+  it("accepts an untouched link", () => {
+    expect(verifyCreateLink(q(), TOKEN, NOW)).toEqual({ ok: true, value: PARAMS, expiresAt: new Date(NOW.getTime() + CREATE_LINK_TTL_SECONDS * 1000) });
+  });
+
+  it.each([
+    ["chat", "-100999"],
+    ["by", "43"],
+    ["wallet", "Gv7BGBnWW8Q6VD4V9FGGwoavJJusHiqfv8NU4TzMDnan"],
+    ["amount", "1"],
+    ["exp", String(NOW.getTime() / 1000 + 10 * CREATE_LINK_TTL_SECONDS)],
+  ])("rejects a link with %s changed", (key, value) => {
+    const p = q();
+    p.set(key, value);
+    expect(verifyCreateLink(p, TOKEN, NOW)).toEqual({ ok: false, reason: "bad_signature" });
+  });
+
+  it("rejects a link signed with another bot's token", () => {
+    expect(verifyCreateLink(q(), "999:OTHER_token_abcdefghijklmnopqrstuvwxyz", NOW)).toEqual({ ok: false, reason: "bad_signature" });
+  });
+
+  it("rejects an expired link", () => {
+    const later = new Date(NOW.getTime() + (CREATE_LINK_TTL_SECONDS + 1) * 1000);
+    expect(verifyCreateLink(q(), TOKEN, later)).toEqual({ ok: false, reason: "expired" });
+  });
+
+  it("rejects missing or malformed fields", () => {
+    const p = q();
+    p.delete("sig");
+    expect(verifyCreateLink(p, TOKEN, NOW)).toEqual({ ok: false, reason: "invalid" });
+    const p2 = q();
+    p2.set("members", "50");
+    expect(verifyCreateLink(p2, TOKEN, NOW)).toEqual({ ok: false, reason: "invalid" });
   });
 });
 
