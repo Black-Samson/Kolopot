@@ -1,3 +1,4 @@
+import { botUsername } from "@/lib/server/web-url";
 import { Suspense } from "react";
 import { PageShell } from "@/components/kolopot/page-shell";
 import { CreateCircle } from "./create-circle";
@@ -8,7 +9,7 @@ export default function CreatePage() {
   return (
     <PageShell title="Create your circle">
       <Suspense>
-        <CreateCircle botUsername={process.env.TELEGRAM_BOT_USERNAME ?? null} />
+        <CreateCircle botUsername={botUsername()} />
       </Suspense>
     </PageShell>
   );

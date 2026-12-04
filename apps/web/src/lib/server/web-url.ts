@@ -21,3 +21,9 @@ export function webUrl(): string {
   if (!url) throw new Error("NEXT_PUBLIC_WEB_URL is not set");
   return url.replace(/\/+$/, "");
 }
+
+/** The bot's username without a leading "@" (t.me links break with it), or null if unset. */
+export function botUsername(): string | null {
+  const name = process.env.TELEGRAM_BOT_USERNAME?.trim().replace(/^@/, "");
+  return name ? name : null;
+}
