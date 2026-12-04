@@ -342,3 +342,12 @@ export async function buildPayoutTx(p: PayoutTxParams): Promise<BuiltTx & { reci
 
   return { ...(await finish(connection, p.payer, [ataIx, ix])), recipient };
 }
+
+// ---------- links ----------
+
+/** Solana Explorer link for a transaction, on the configured cluster (devnet unless set otherwise). */
+export function explorerTxUrl(signature: string): string {
+  const cluster = getConfig().solana.cluster ?? "devnet";
+  const suffix = cluster === "mainnet-beta" ? "" : `?cluster=${cluster}`;
+  return `https://explorer.solana.com/tx/${encodeURIComponent(signature)}${suffix}`;
+}
