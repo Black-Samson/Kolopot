@@ -22,6 +22,8 @@ export interface ChatCircle {
 export interface ChatStore {
   /** Insert or replace the mapping for this circle. */
   attach(row: Omit<ChatCircle, "createdAt">, now: Date): Promise<void>;
+  /** Remove the mapping for this circle (the circle itself stays on-chain). */
+  detach(circle: string): Promise<void>;
   /** Most recently attached circle for the chat, or null. */
   latestForChat(chatId: number): Promise<ChatCircle | null>;
   /** The mapping row for this circle, or null. */
@@ -44,6 +46,9 @@ export function createMemoryChatStore(
   return {
     async attach(row, now) {
       circles.set(row.circle, { ...row, createdAt: now });
+    },
+    async detach(circle) {
+      circles.delete(circle);
     },
     async latestForChat(chatId) {
       return [...circles.values()].filter((c) => c.chatId === chatId).sort(newestFirst)[0] ?? null;
@@ -97,6 +102,10 @@ export function createSupabaseChatStore(db: SupabaseClient): ChatStore {
         created_at: now.toISOString(),
       });
       if (error) fail("circles upsert", error.message);
+    },
+    async detach(circle) {
+      const { error } = await db.from("circles").delete().eq("circle_pubkey", circle);
+      if (error) fail("circles delete", error.message);
     },
     async latestForChat(chatId) {
       const { data, error } = await db
@@ -189,6 +198,18 @@ export async function attachCircleToChat(
     createdBy: input.createdBy === null ? null : UserId.parse(input.createdBy),
   };
   await (opts.store ?? getDefaultStore()).attach(row, opts.now?.() ?? new Date());
+}
+
+/**
+ * Detach the group chat's current circle (the most recently attached one). Returns what was
+ * detached, or null if the chat had none. The circle and its money stay on-chain untouched;
+ * the chat simply stops using it (and falls back to an older attached circle, if any).
+ */
+export async function detachChatCircle(chatId: number, opts: ChatOptions = {}): Promise<ChatCircle | null> {
+  const store = opts.store ?? getDefaultStore();
+  const row = await store.latestForChat(ChatId.parse(chatId));
+  if (row) await store.detach(row.circle);
+  return row;
 }
 
 /** The circle this group chat uses (the most recently attached one), or null. */

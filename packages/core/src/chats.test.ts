@@ -45,3 +45,15 @@ describe("usernames", () => {
     expect([...names.entries()]).toEqual([[WALLET, "ada"]]);
   });
 });
+
+describe("detachChatCircle", () => {
+  it("removes the chat's current circle and falls back to none", async () => {
+    const { attachCircleToChat, createMemoryChatStore, detachChatCircle, getCircleForChat } = await import("./chats");
+    const store = createMemoryChatStore();
+    const C = "G1JTiPLjcm3qCLLwKQVzaakiyaS43MAZGhxNJaGonZvt";
+    await attachCircleToChat({ circle: C, chatId: -100, name: "Devnet test", createdBy: 1 }, { store });
+    expect((await detachChatCircle(-100, { store }))?.circle).toBe(C);
+    expect(await getCircleForChat(-100, { store })).toBeNull();
+    expect(await detachChatCircle(-100, { store })).toBeNull();
+  });
+});
