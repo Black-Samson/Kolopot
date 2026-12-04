@@ -50,7 +50,8 @@ help - How Kolopot works
 ## 6. Devnet wallets and USDC
 - Install Phantom (mobile + browser), switch to **Devnet** in settings. Create 3–4 accounts for test members.
 - Devnet SOL: `solana airdrop 2 <ADDRESS> --url devnet` (or faucet.solana.com).
-- Devnet USDC: faucet.circle.com → Solana Devnet → each test wallet.
+- Test USDC: run `pnpm --filter @kolopot/core faucet:setup` once, then use **Get 100 test USDC** in the app or `/faucet` in Telegram (devnet only; new circles use this test mint). Circle's real devnet USDC (faucet.circle.com) is not needed.
+- Local testing through a tunnel (phone + Telegram): see `docs/LOCAL-TESTING.md`.
 
 ## 7. Supabase
 supabase.com → new project (free) → Project Settings → API: copy the URL and `service_role` key into `.env`. Run the migration from Prompt 6 in the SQL editor.

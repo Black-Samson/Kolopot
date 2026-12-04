@@ -41,12 +41,21 @@ pnpm install
 pnpm anchor-test   # builds the program and runs tests/ on a local validator
 ```
 
-### Try the Telegram bot locally
-No deployment needed: the bot runs on your computer with long polling.
+### Run the whole app locally (website + bot, from your phone too)
+Two terminal tabs (full steps, one-time setup and a test script: `docs/LOCAL-TESTING.md`):
 ```bash
-pnpm --filter @kolopot/bot dev
+pnpm dev:web      # tab 1: Next.js on http://localhost:3000 (the bot runs inside it as a webhook)
+pnpm dev:tunnel   # tab 2: free Cloudflare quick tunnel + points the Telegram webhook at it
 ```
-Commands and details: `packages/bot/README.md`.
+Devnet test tokens: `pnpm --filter @kolopot/core faucet:setup` once, then the
+**Get 100 test USDC** button or `/faucet` (devnet only, once per wallet per 24 h).
+Bot commands and details: `packages/bot/README.md`.
+
+### Deployed webhook
+```bash
+pnpm --filter @kolopot/bot set-webhook          # points the bot at NEXT_PUBLIC_WEB_URL/api/telegram
+pnpm --filter @kolopot/bot set-webhook --info   # where it points and Telegram's last error
+```
 
 ## Repo structure
 ```

@@ -5,8 +5,8 @@ Telegram adapter (grammY). It never touches Solana or Supabase directly: `create
 |---|---|
 | `bot.ts` | `createBot(core, { config, devTools })`: all commands, wrapped in an error boundary (polite reply, token-free log). `COMMANDS` is the menu for `setMyCommands`. |
 | `messages.ts` | Every message as a pure function. ₦ values carry "₦ rate as of … · Data provided by CoinGecko" (linked). If the rate is unavailable the message says so. |
-| `links.ts` | Web links (`/link?nonce=`, `/create?…`, `/c/<circle>`, `/join`, `/pay`) and `/newcircle` parsing. |
-| `notify.ts` | `createNotifier(core, config)` → `notifyContribution`, `notifyRoundComplete`, `notifyPayout`, `notifyReminder`. Each re-reads the circle from the chain and posts to the circle's group. |
+| `links.ts` | Web links (`/link?nonce=`, `/create?…`, `/c/<circle>`, `/join`, `/pay`), `/newcircle` parsing, and signed create links (`verifyCreateLink`: HMAC keyed from the bot token, 24 h expiry). |
+| `notify.ts` | `createNotifier(core, config)` → `notifyCircleCreated`, `notifyMemberJoined`, `notifyContribution`, `notifyRoundComplete`, `notifyPayout`, `notifyReminder`. Each re-reads the circle from the chain and posts to the circle's group. |
 | `config.ts` | Zod env (`TELEGRAM_BOT_TOKEN`, `NEXT_PUBLIC_WEB_URL`) and `redact()` to keep the token out of logs. |
 
 ## Commands
@@ -17,14 +17,23 @@ Telegram adapter (grammY). It never touches Solana or Supabase directly: `create
 | `/join` | group | DMs the join link (or the link-wallet step first). If the bot can't DM yet, replies with a "Get my join link" button. |
 | `/pay` | group or private | Pay link with the share in USDC and ₦. Says if already paid / not a member / not started. In private chat it covers every circle you're in. |
 | `/status` | group | Round X of N, ✅/⏳ per member (@username if linked), whose turn, pot in USDC and ₦, dashboard link. |
+| `/faucet` | anywhere | Devnet only: 100 test USDC (+ a little SOL if the wallet is empty) to your linked wallet, once per 24 h. |
 | `/help` | anywhere | How it works. |
 | `/devattach <circle> [name]` | group, **dev runner only**, group admins only | Attaches an existing devnet circle to the group. |
+
+Every message is sent with `parse_mode: "HTML"` (wallets in `<code>`, "CoinGecko" as a link). A test checks that every message is valid Telegram HTML, including with names containing `<`, `&` or quotes.
+
+## Scripts
+| Command | What it does |
+|---|---|
+| `pnpm dev:tunnel` (root) | Cloudflare quick tunnel to `localhost:3000`, writes the URL to `.dev/tunnel-url` (the web app's links use it), sets the webhook to it. Ctrl+C removes it. See `docs/LOCAL-TESTING.md`. |
+| `pnpm --filter @kolopot/bot set-webhook [url\|--info\|--delete]` | Point the webhook at `NEXT_PUBLIC_WEB_URL` (or `url`) with `TELEGRAM_WEBHOOK_SECRET`; show or remove it. |
 
 ## Run it on your computer (long polling)
 ```bash
 pnpm --filter @kolopot/bot dev     # reads the repo-root .env; Ctrl+C to stop
 ```
-Needs `TELEGRAM_BOT_TOKEN`, `NEXT_PUBLIC_WEB_URL`, the Solana vars, CoinGecko and Supabase in `.env`. It sets the command menu and removes any webhook (long polling and webhooks can't run together). With a `localhost` web URL, Telegram refuses link buttons, so links are shown as text.
+Needs `TELEGRAM_BOT_TOKEN`, `NEXT_PUBLIC_WEB_URL`, the Solana vars, CoinGecko and Supabase in `.env`. It sets the command menu and removes any webhook (long polling and webhooks can't run together). With a `localhost` web URL, Telegram refuses link buttons, so links are shown as text. If `pnpm dev:tunnel` is running, links use the tunnel URL instead. Usually you want `dev:tunnel` instead of this runner: it exercises the real webhook route.
 
 ```bash
 pnpm --filter @kolopot/bot test        # unit tests (messages, parsing, handlers with a fake Telegram API, notifiers)
