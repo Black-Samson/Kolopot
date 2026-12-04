@@ -88,8 +88,8 @@ export async function buildCreate(account: PublicKey, linkQuery: string, botToke
   if (account.toBase58() !== v.value.wallet) {
     throw new TxRefused("Connect the wallet you linked in Telegram: only it can create this circle.", "wrong_wallet");
   }
-  // Circle rent (~0.0065 SOL for 20 seats) + vault account + fee.
-  await needSol(account, 0.012 * LAMPORTS_PER_SOL);
+  // Circle account rent (~0.0023 SOL, sized for 20 seats) + vault account (~0.0008) + fee.
+  await needSol(account, 0.004 * LAMPORTS_PER_SOL);
   // Any unused id works; random 63-bit keeps it simple and collision-free in practice.
   const circleId = randomBytes(8).readBigUInt64LE() & 0x7fff_ffff_ffff_ffffn;
   const built = await buildCreateCircleTx({
