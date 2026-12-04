@@ -23,6 +23,26 @@ function setup(circle: CircleView, row: ChatCircle | null = { circle: CIRCLE, ch
 }
 
 describe("notifier", () => {
+  it("announces a new circle and tells people to /join", async () => {
+    const t = setup(activeCircle({ status: "open", members: [], seatsLeft: 3, waitingOn: [], nextRecipient: null }));
+    await t.notifier.notifyCircleCreated({ circle: CIRCLE });
+    expect(t.sent[0]?.chatId).toBe(GROUP);
+    expect(t.sent[0]?.message.text).toContain("<b>Friends</b> is ready!");
+    expect(t.sent[0]?.message.text).toContain("Send /join");
+  });
+
+  it("announces a join, and the start of round 1 when the circle fills", async () => {
+    const open = setup(activeCircle({ status: "open", seatsLeft: 2, waitingOn: [], nextRecipient: null }));
+    await open.notifier.notifyMemberJoined({ circle: CIRCLE, member: W.chi, slot: 0 });
+    expect(open.sent[0]?.message.text).toContain("@chi took seat 1 of 3");
+    expect(open.sent[0]?.message.text).toContain("2 seats left");
+
+    const full = setup(activeCircle({ currentRound: 0, nextRecipient: W.ada }));
+    await full.notifier.notifyMemberJoined({ circle: CIRCLE, member: W.chi, slot: 2 });
+    expect(full.sent[0]?.message.text).toContain("round 1 of 3 has started");
+    expect(full.sent[0]?.message.buttons[0]).toEqual({ text: "Pay my share", url: `https://k.example/c/${CIRCLE}/pay` });
+  });
+
   it("posts a contribution to the circle's group", async () => {
     const t = setup(activeCircle());
     await t.notifier.notifyContribution({ circle: CIRCLE, wallet: W.bayo });

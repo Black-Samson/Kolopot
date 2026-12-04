@@ -21,6 +21,7 @@ export const COMMANDS = [
   { command: "join", description: "Take a seat in this group's circle" },
   { command: "pay", description: "Pay your share for this round" },
   { command: "status", description: "Who has paid and whose turn it is" },
+  { command: "faucet", description: "Get 100 test USDC (devnet only)" },
   { command: "help", description: "How Kolopot works" },
 ] as const;
 
@@ -234,6 +235,22 @@ export function createBot(core: BotCore, opts: CreateBotOptions): Bot {
     await reply(
       ctx,
       M.status({ name: row.name, circle, names, rate, dashboardUrl: links.dashboard(row.circle), testToken: testToken(circle) }),
+    );
+  });
+
+  // ---------- /faucet (devnet only) ----------
+  c.command("faucet", async (ctx) => {
+    if (!core.faucetEnabled()) return reply(ctx, M.FAUCET_DISABLED);
+    const wallet = await core.getLinkedWallet(ctx.from!.id);
+    if (!wallet) {
+      return isGroup(ctx) ? reply(ctx, M.needLinkedWallet(botName(ctx))) : reply(ctx, M.linkThenFaucet(await linkUrlFor(ctx.from!.id)));
+    }
+    await reply(ctx, M.FAUCET_WORKING);
+    const r = await core.requestTestUsdc(wallet);
+    if (!r.ok) return reply(ctx, M.faucetRefused(r.message, r.nextClaimAt));
+    await reply(
+      ctx,
+      M.faucetDone({ amount: r.amount, solTopUpLamports: r.solTopUpLamports, wallet, explorerUrl: core.explorerTxUrl(r.signature) }),
     );
   });
 

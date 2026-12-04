@@ -1,7 +1,7 @@
 // The slice of @kolopot/core the bot uses. createBot() takes this as a parameter, so tests
 // can pass fakes and the bot never reaches Solana or Supabase except through core.
 import * as core from "@kolopot/core";
-import type { ChatCircle, CircleView, MemberCircle } from "@kolopot/core";
+import type { ChatCircle, CircleView, FaucetResult, MemberCircle } from "@kolopot/core";
 import type { NgnRate } from "./messages";
 
 export interface BotCore {
@@ -18,6 +18,12 @@ export interface BotCore {
   getNgnRate(): Promise<NgnRate>;
   /** The real USDC mint the app uses; circles on another mint are test circles. */
   usdcMint(): string;
+  /** Devnet faucet configured? (No network call.) */
+  faucetEnabled(): boolean;
+  /** Mint 100 test USDC to a linked wallet (devnet only, once per 24 h). */
+  requestTestUsdc(wallet: string): Promise<FaucetResult>;
+  /** Solana Explorer link for a transaction on the configured cluster. */
+  explorerTxUrl(signature: string): string;
 }
 
 /** The real implementation, backed by @kolopot/core (reads env on first use). */
@@ -42,5 +48,8 @@ export function createCore(log: (msg: string) => void = console.error): BotCore 
       }
     },
     usdcMint: () => core.getConfig().solana.usdcMint.toBase58(),
+    faucetEnabled: () => core.isFaucetConfigured(),
+    requestTestUsdc: (wallet) => core.requestTestUsdc(wallet, { log }),
+    explorerTxUrl: (signature) => core.explorerTxUrl(signature),
   };
 }

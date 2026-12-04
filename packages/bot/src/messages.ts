@@ -85,6 +85,7 @@ export const HELP = msg(
     "/join: take a seat in this group's circle",
     "/pay: pay your share for this round",
     "/status: who has paid and whose turn it is",
+    "/faucet: get 100 test USDC for trying Kolopot (devnet only)",
     "/help: this message",
   ].join("\n"),
 );
@@ -375,6 +376,72 @@ export function reminderNotice(input: {
       rateFooter(input.rate),
     [{ text: "Pay my share", url: input.payUrl }],
   );
+}
+
+export function circleCreatedNotice(input: { name: string | null; circle: CircleView; rate: NgnRate; testToken: boolean }): Message {
+  const c = input.circle;
+  return msg(
+    [
+      `🆕 ${circleName(input.name)} is ready!`,
+      `• Each member puts in ${money(c.contributionAmount, input.rate)} ${periodText(c.periodSeconds)}`,
+      `• ${c.maxMembers} seats, so ${c.maxMembers} rounds. Each round one member gets the pot: ${money(c.potSize, input.rate)}`,
+      "• Turns go in the order people join.",
+      "",
+      "Send /join to take your seat.",
+    ].join("\n") +
+      (input.testToken ? TEST_TOKEN_NOTE : "") +
+      rateFooter(input.rate),
+  );
+}
+
+export function memberJoinedNotice(input: {
+  name: string | null;
+  circle: CircleView;
+  member: string;
+  slot: number;
+  names: Map<string, string>;
+  rate: NgnRate;
+  payUrl: string;
+}): Message {
+  const c = input.circle;
+  const head = `🪑 ${who(input.member, input.names)} took seat ${input.slot + 1} of ${c.maxMembers} in ${circleName(input.name)}.`;
+  if (c.status === "open") {
+    return msg(`${head}\n${c.seatsLeft} ${c.seatsLeft === 1 ? "seat" : "seats"} left. Send /join to take one.`);
+  }
+  const first = c.nextRecipient ? who(c.nextRecipient, input.names) : "the first member";
+  return msg(
+    `${head}\n\n🚀 The circle is full and round 1 of ${c.totalRounds} has started! Everyone pays ${money(c.contributionAmount, input.rate)}. The first pot goes to ${first}.\nUse /pay to pay your share.` +
+      rateFooter(input.rate),
+    [{ text: "Pay my share", url: input.payUrl }],
+  );
+}
+
+// ---------- /faucet (devnet only) ----------
+
+export const FAUCET_DISABLED = msg("Test USDC is only available on the devnet test version of Kolopot.");
+
+export const FAUCET_WORKING = msg("Sending you 100 test USDC… ⏳");
+
+export function faucetDone(input: { amount: bigint; solTopUpLamports: number; wallet: string; explorerUrl: string }): Message {
+  const sol = input.solTopUpLamports > 0 ? ` I also sent ${input.solTopUpLamports / 1e9} devnet SOL so you can pay network fees.` : "";
+  return msg(
+    `✅ Sent ${formatUsdcWithUnit(input.amount)} (test tokens) to <code>${shortWallet(input.wallet)}</code>.${sol}\n` +
+      "🧪 <i>These are devnet test tokens with no real value.</i>",
+    [{ text: "See it on Solana Explorer", url: input.explorerUrl }],
+  );
+}
+
+export function faucetRefused(message: string, nextClaimAt?: Date): Message {
+  const when = nextClaimAt
+    ? ` You can get more after ${nextClaimAt.toLocaleString("en-NG", { timeZone: "Africa/Lagos", dateStyle: "medium", timeStyle: "short" })} (Lagos time).`
+    : "";
+  return msg(`${esc(message)}${esc(when)}`);
+}
+
+export function linkThenFaucet(linkUrl: string): Message {
+  return msg("First, link your wallet. It takes a few seconds and the link works for 10 minutes. Then send /faucet again.", [
+    { text: "Link your wallet", url: linkUrl },
+  ]);
 }
 
 // ---------- dev tools ----------

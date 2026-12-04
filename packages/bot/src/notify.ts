@@ -10,6 +10,10 @@ import { webLinks } from "./links";
 import * as M from "./messages";
 
 export interface Notifier {
+  /** A circle was just created and attached to its group. */
+  notifyCircleCreated(input: { circle: string }): Promise<void>;
+  /** A member joined (read from the MemberJoined event). */
+  notifyMemberJoined(input: { circle: string; member: string; slot: number }): Promise<void>;
   /** A member's contribution confirmed. */
   notifyContribution(input: { circle: string; wallet: string }): Promise<void>;
   /** Everyone has paid this round: invite anyone to release the pot. */
@@ -38,6 +42,21 @@ export function createNotifier(core: BotCore, config: BotConfig, deps: { api?: A
     core.getUsernamesForWallets([...new Set([...c.members.map((m) => m.wallet), ...extra])]);
 
   return {
+    async notifyCircleCreated({ circle }) {
+      const x = await load(circle);
+      if (!x) return;
+      const rate = await core.getNgnRate();
+      await sender.send(x.chatId, M.circleCreatedNotice({ name: x.name, circle: x.circle, rate, testToken: x.circle.mint !== core.usdcMint() }));
+    },
+    async notifyMemberJoined({ circle, member, slot }) {
+      const x = await load(circle);
+      if (!x) return;
+      const [n, rate] = await Promise.all([names(x.circle, [member]), core.getNgnRate()]);
+      await sender.send(
+        x.chatId,
+        M.memberJoinedNotice({ name: x.name, circle: x.circle, member, slot, names: n, rate, payUrl: links.pay(circle) }),
+      );
+    },
     async notifyContribution({ circle, wallet }) {
       const x = await load(circle);
       if (!x) return;
