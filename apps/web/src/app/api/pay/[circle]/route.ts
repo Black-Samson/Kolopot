@@ -2,7 +2,7 @@
 //   GET  → { label, icon } shown by the wallet before paying.
 //   POST { account } (+ ?reference=<pubkey>) → { transaction, message }: the unsigned
 //        contribute transaction for that wallet, carrying a reference key (the page's, or a
-//        fresh one). After answering, the server watches that key for ~100 s and announces
+//        fresh one). After answering, the server watches that key for ~3 min and announces
 //        the payment in the group, so a QR scanned straight from Telegram works too.
 // Wallets call this from their own origin, so it answers CORS preflights.
 import { getChatForCircle } from "@kolopot/core";
@@ -16,7 +16,9 @@ import { buildContribute, parseKey, TxRefused } from "@/lib/server/tx";
 import { webUrl } from "@/lib/server/web-url";
 
 // Room for the watcher that runs after the response (Next `after` runs within this limit).
-export const maxDuration = 120;
+// On Vercel this needs Fluid compute (apps/web/vercel.json): the Hobby plan then allows up to
+// 300 s, and time spent waiting between checks isn't billed as CPU.
+export const maxDuration = 240;
 
 const CORS = {
   "access-control-allow-origin": "*",
