@@ -43,6 +43,10 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
         </a>
       ) : null}
 
+      <a href={`/c/${address}/value`} className={buttonVariants({ variant: "outline" })}>
+        See the pot in dollars and naira
+      </a>
+
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Turn order</h2>
         <DashboardMembers circle={c} />
