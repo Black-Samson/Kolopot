@@ -1,67 +1,79 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Dark mode follows the phone's system setting (Telegram's browser does too). */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 /*
-  Kolopot design tokens.
+  Kolopot design tokens (design pass, Prompt 10).
   Every shadcn component reads these variables, so changing a colour here
-  restyles the whole app. Starter palette: warm, trustworthy fintech.
-  Replace these during the design pass (Prompt 10) once you've picked your references.
+  restyles the whole app. Warm, calm fintech: deep trust green, "your turn"
+  gold, warm ink and warm near-black instead of blue-black.
+  Every text/background pair is WCAG AA (4.5:1 or more) in both modes.
+  Warning text only ever sits on a warning fill (amber on white fails).
 */
 :root {
   --radius: 0.875rem;
 
-  --background: oklch(0.985 0.006 85);   /* warm off-white */
-  --foreground: oklch(0.22 0.02 260);    /* deep ink */
+  --background: oklch(0.975 0.008 80);   /* soft warm grey */
+  --foreground: oklch(0.24 0.02 50);     /* warm ink */
 
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.22 0.02 260);
+  --card-foreground: oklch(0.24 0.02 50);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.22 0.02 260);
+  --popover-foreground: oklch(0.24 0.02 50);
 
-  --primary: oklch(0.52 0.13 160);       /* trust green */
-  --primary-foreground: oklch(0.99 0 0);
+  --primary: oklch(0.48 0.11 165);       /* deep trust green */
+  --primary-foreground: oklch(0.99 0.005 85);
 
-  --secondary: oklch(0.95 0.02 85);
-  --secondary-foreground: oklch(0.3 0.03 260);
+  --secondary: oklch(0.945 0.008 80);
+  --secondary-foreground: oklch(0.28 0.02 50);
 
-  --muted: oklch(0.95 0.01 85);
-  --muted-foreground: oklch(0.5 0.02 260);
+  --muted: oklch(0.945 0.008 80);
+  --muted-foreground: oklch(0.5 0.02 60);
 
-  --accent: oklch(0.8 0.14 75);          /* warm gold, for "your turn" */
-  --accent-foreground: oklch(0.25 0.04 60);
+  --accent: oklch(0.83 0.13 78);         /* warm gold, for "your turn" */
+  --accent-foreground: oklch(0.28 0.05 60);
 
-  --destructive: oklch(0.58 0.2 27);
-  --success: oklch(0.6 0.14 155);
-  --warning: oklch(0.75 0.15 70);
+  --destructive: oklch(0.53 0.19 27);
+  --success: oklch(0.52 0.13 150);
+  --warning: oklch(0.8 0.15 72);
+  --warning-foreground: oklch(0.28 0.06 55);
 
-  --border: oklch(0.91 0.01 85);
-  --input: oklch(0.91 0.01 85);
-  --ring: oklch(0.52 0.13 160);
+  --border: oklch(0.91 0.01 80);
+  --input: oklch(0.91 0.01 80);
+  --ring: oklch(0.48 0.11 165);
 
-  --chart-1: oklch(0.52 0.13 160);
+  --chart-1: oklch(0.48 0.11 165);
   --chart-2: oklch(0.7 0.15 70);
 }
 
-.dark {
-  --background: oklch(0.18 0.015 260);
-  --foreground: oklch(0.97 0.005 85);
-  --card: oklch(0.22 0.015 260);
-  --card-foreground: oklch(0.97 0.005 85);
-  --popover: oklch(0.22 0.015 260);
-  --popover-foreground: oklch(0.97 0.005 85);
-  --primary: oklch(0.7 0.14 160);
-  --primary-foreground: oklch(0.18 0.015 260);
-  --secondary: oklch(0.28 0.015 260);
-  --secondary-foreground: oklch(0.97 0.005 85);
-  --muted: oklch(0.28 0.015 260);
-  --muted-foreground: oklch(0.72 0.02 260);
-  --accent: oklch(0.8 0.14 75);
-  --accent-foreground: oklch(0.2 0.03 60);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.7 0.14 160);
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.17 0.008 60);    /* warm near-black */
+    --foreground: oklch(0.96 0.008 85);
+    --card: oklch(0.22 0.01 60);           /* raised */
+    --card-foreground: oklch(0.96 0.008 85);
+    --popover: oklch(0.22 0.01 60);
+    --popover-foreground: oklch(0.96 0.008 85);
+    --primary: oklch(0.74 0.13 162);
+    --primary-foreground: oklch(0.18 0.02 165);
+    --secondary: oklch(0.27 0.01 60);
+    --secondary-foreground: oklch(0.96 0.008 85);
+    --muted: oklch(0.27 0.01 60);
+    --muted-foreground: oklch(0.72 0.015 70);
+    --accent: oklch(0.82 0.13 78);
+    --accent-foreground: oklch(0.22 0.04 60);
+    --destructive: oklch(0.68 0.18 25);
+    --success: oklch(0.74 0.15 150);
+    --warning: oklch(0.8 0.14 75);
+    --warning-foreground: oklch(0.22 0.05 55);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.74 0.13 162);
+    --chart-1: oklch(0.74 0.13 162);
+    --chart-2: oklch(0.8 0.14 75);
+  }
 }
 
 @theme inline {
@@ -90,6 +102,7 @@
   --color-destructive: var(--destructive);
   --color-success: var(--success);
   --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -98,6 +111,9 @@
 }
 
 @layer base {
+  :root {
+    color-scheme: light dark;
+  }
   * {
     @apply border-border outline-ring/50;
   }

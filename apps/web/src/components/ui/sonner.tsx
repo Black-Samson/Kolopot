@@ -7,6 +7,7 @@ function Toaster(props: ToasterProps) {
   return (
     <Sonner
       position="top-center"
+      theme="system"
       richColors
       closeButton
       className="toaster group"
