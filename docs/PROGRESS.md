@@ -50,3 +50,12 @@ Claude Code appends to this file at the end of each session (see "End-of-session
 - Checked: Vercel build Ready; `/`, `/link`, `/create` and `/api/rates` return 200 on production (live CoinGecko rate with attribution); `/api/telegram` without the secret returns 401; `set-webhook --info` shows the production URL, 0 pending updates.
 - Checked by Odefunso on production with the PC off: full cycle (create, join, both paid, pot released). On iPhone, both "Pay with Phantom" buttons asked to connect first (see DECISIONS.md).
 - Next step: Prompt 9 (circle dashboard).
+
+## 2026-12-05 — Prompts 9, 11, 12: dashboard, value card, status picture, reminders
+- **Prompt 9:** `/c/[circle]` is a server-rendered public dashboard: status, round, pot in USDC and ₦, turn order with Paid / Waiting / Received / Next, a timeline of on-chain events with Solana Explorer links, and the CoinGecko rate line. Refreshes every 20 s.
+- **Prompt 11:** `/c/[circle]/value` (₦ per USDC chart with 3M/1Y/3Y/All, what members paid in valued at each payment day's rate vs today, generated one-liners, P2P only if entered). `/api/og/status/[circle]` PNG status picture. `/card` in the group sends it.
+- **Prompt 12:** `GET /api/cron/reminders` (Bearer `CRON_SECRET`), migration `0003_reminders.sql` (applied by Odefunso), `.github/workflows/reminders.yml` every 6 h. Repo secrets `CRON_SECRET` and `REMINDERS_URL` set with `gh`.
+- Fixed on the way: RPC batch replies out of order (wrong events on transactions); public devnet refusing batched `getTransaction`. Decoded transactions are now cached per signature in Supabase.
+- Checked on production (kolopot.vercel.app): dashboard and value card render at phone size with no JS errors and match `/status` (round 1 of 2, nobody paid); history API numbers match `check-coingecko` exactly; status image returns a PNG; bot command menu now lists `/card`. Workflow run with `test_circle` → `reminded: 1` in "ajo"; normal run → `too_early`; repeat test → `already_reminded_today`. Tests: core 95, bot 119; web typecheck, lint, build pass.
+- Not yet checked by a human: the dashboard/value card/`/card` picture on a real phone, and the reminder message in the group.
+- Next step: Prompt 10 (design pass). Consider a dedicated devnet RPC (e.g. free Helius) in `SOLANA_RPC_URL`: the public one is slow for history.
