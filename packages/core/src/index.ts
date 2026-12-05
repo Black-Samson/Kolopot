@@ -11,5 +11,6 @@ export * from "./chats";
 export * from "./events";
 export * from "./history";
 export * from "./value";
+export * from "./reminders";
 export * from "./txlog";
 export * from "./faucet";
