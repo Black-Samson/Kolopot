@@ -32,6 +32,36 @@ function parseUsdcInput(text: string): bigint | null {
   }
 }
 
+/** Two or more options in a rounded track; the chosen one is solid green. */
+function Segmented<T extends string | number>({
+  label,
+  value,
+  options,
+  onPick,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string; disabled?: boolean }[];
+  onPick: (v: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-muted p-1">
+      {options.map((o) => (
+        <Button
+          key={String(o.value)}
+          variant="ghost"
+          aria-pressed={value === o.value}
+          disabled={o.disabled}
+          onClick={() => onPick(o.value)}
+          className="h-10 rounded-lg text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-sm aria-pressed:hover:bg-primary"
+        >
+          {o.label}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
 /**
  * Guided circle form: name, amount in ₦ (default) or USDC with a live CoinGecko conversion,
  * members with +/−, weekly/monthly, and a plain-English summary. Reports valid settings (or
@@ -94,87 +124,128 @@ export function CircleForm({ onChange }: { onChange: (s: FormSettings | null) =>
       : null;
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="name">Circle name</Label>
-        <Input id="name" value={name} maxLength={32} placeholder="e.g. Ajo Friends" onChange={(e) => setName(e.target.value)} />
-      </div>
+    <div className="flex flex-col gap-4">
+      <section className="flex flex-col gap-5 rounded-xl border bg-card p-5 shadow-xs">
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="name">Circle name</Label>
+          <Input
+            id="name"
+            className="h-12 text-base"
+            value={name}
+            maxLength={32}
+            placeholder="e.g. Ajo Friends"
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
 
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col gap-2">
           <Label htmlFor="amount">Each person pays</Label>
-          <div className="flex gap-1">
+          <Segmented
+            label="Currency"
+            value={mode}
+            onPick={switchCurrency}
+            options={[
+              { value: "ngn", label: "₦ Naira", disabled: !rate },
+              { value: "usdc", label: "USDC" },
+            ]}
+          />
+          <Input
+            id="amount"
+            inputMode="decimal"
+            className="h-14 font-heading text-2xl font-semibold tabular-nums"
+            value={amountText}
+            placeholder={mode === "ngn" ? "10,000" : "7.50"}
+            aria-invalid={amountProblem ? true : undefined}
+            aria-describedby="amount-help"
+            onChange={(e) => setAmountText(e.target.value)}
+          />
+          <div id="amount-help" className="flex flex-col gap-1">
+            {amountProblem ? (
+              <p role="alert" className="text-sm text-destructive">
+                {amountProblem}
+              </p>
+            ) : null}
+            {amount !== null ? (
+              <p className="text-sm text-muted-foreground tabular-nums">
+                {mode === "ngn"
+                  ? `= ${formatUsdc(amount)} USDC. This USDC amount is what's fixed for the circle.`
+                  : shareNgn !== null
+                    ? `≈ ${formatNgn(shareNgn)} today.`
+                    : null}
+              </p>
+            ) : null}
+            {rate ? (
+              <div className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+                <p>1 USDC = {formatNgn(rate.ngnPerUsdc)}</p>
+                <RateNote rate={rate} />
+              </div>
+            ) : rateLoaded ? (
+              <Notice>The naira rate is unavailable right now, so please enter the amount in USDC.</Notice>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Label className="leading-snug">How many people (including you, if you&apos;re saving too)</Label>
+          <div className="flex items-center justify-between gap-3 rounded-xl bg-muted p-1">
             <Button
-              size="sm"
-              variant={mode === "ngn" ? "default" : "outline"}
-              disabled={!rate}
-              onClick={() => switchCurrency("ngn")}
+              size="icon"
+              variant="outline"
+              className="size-12 rounded-lg bg-card"
+              aria-label="Fewer people"
+              disabled={members <= 2}
+              onClick={() => setMembers((m) => Math.max(2, m - 1))}
             >
-              ₦ Naira
+              <Minus />
             </Button>
-            <Button size="sm" variant={mode === "usdc" ? "default" : "outline"} onClick={() => switchCurrency("usdc")}>
-              USDC
+            <span className="flex flex-col items-center">
+              <span className="font-heading text-2xl font-bold tabular-nums" aria-live="polite">
+                {members}
+              </span>
+              <span className="text-xs text-muted-foreground">2 to 20</span>
+            </span>
+            <Button
+              size="icon"
+              variant="outline"
+              className="size-12 rounded-lg bg-card"
+              aria-label="More people"
+              disabled={members >= 20}
+              onClick={() => setMembers((m) => Math.min(20, m + 1))}
+            >
+              <Plus />
             </Button>
           </div>
         </div>
-        <Input
-          id="amount"
-          inputMode="decimal"
-          value={amountText}
-          placeholder={mode === "ngn" ? "10,000" : "7.50"}
-          aria-invalid={amountProblem ? true : undefined}
-          onChange={(e) => setAmountText(e.target.value)}
-        />
-        {amountProblem ? <p className="text-sm text-destructive">{amountProblem}</p> : null}
-        {amount !== null ? (
-          <p className="text-sm text-muted-foreground">
-            {mode === "ngn"
-              ? `= ${formatUsdc(amount)} USDC. This USDC amount is what's fixed for the circle.`
-              : shareNgn !== null
-                ? `≈ ${formatNgn(shareNgn)} today.`
-                : null}
-          </p>
-        ) : null}
-        {rate ? (
-          <div className="text-xs text-muted-foreground">
-            <p>1 USDC = {formatNgn(rate.ngnPerUsdc)}</p>
-            <RateNote rate={rate} />
-          </div>
-        ) : rateLoaded ? (
-          <Notice>The naira rate is unavailable right now, so please enter the amount in USDC.</Notice>
-        ) : null}
-      </div>
 
-      <div className="flex flex-col gap-2">
-        <Label>How many people (including you, if you&apos;re saving too)</Label>
-        <div className="flex items-center gap-3">
-          <Button size="icon" variant="outline" aria-label="Fewer people" disabled={members <= 2} onClick={() => setMembers((m) => Math.max(2, m - 1))}>
-            <Minus />
-          </Button>
-          <span className="w-10 text-center text-2xl font-bold tabular-nums">{members}</span>
-          <Button size="icon" variant="outline" aria-label="More people" disabled={members >= 20} onClick={() => setMembers((m) => Math.min(20, m + 1))}>
-            <Plus />
-          </Button>
-          <span className="text-sm text-muted-foreground">2 to 20</span>
+        <div className="flex flex-col gap-2">
+          <Label>How often</Label>
+          <Segmented
+            label="How often"
+            value={period}
+            onPick={setPeriod}
+            options={[
+              { value: WEEK, label: "Weekly" },
+              { value: MONTH, label: "Monthly" },
+            ]}
+          />
         </div>
-      </div>
-
-      <div className="flex flex-col gap-2">
-        <Label>How often</Label>
-        <div className="flex gap-2">
-          <Button variant={period === WEEK ? "default" : "outline"} onClick={() => setPeriod(WEEK)}>
-            Weekly
-          </Button>
-          <Button variant={period === MONTH ? "default" : "outline"} onClick={() => setPeriod(MONTH)}>
-            Monthly
-          </Button>
-        </div>
-      </div>
+      </section>
 
       {amount !== null && pot !== null ? (
-        <div className="rounded-xl border bg-card p-4 text-sm">
-          <p className="mb-1 font-semibold">Summary</p>
-          <p>
+        <section className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-5 text-sm">
+          <p className="font-semibold text-muted-foreground">Each person receives the pot once</p>
+          {/* ₦ big first, USDC under it (same numbers as the sentence below). */}
+          {shareNgn !== null ? (
+            <div className="flex flex-col gap-1.5">
+              <p className="font-heading text-3xl font-bold leading-none tracking-tight tabular-nums">
+                {formatNgn(shareNgn * members)}
+              </p>
+              <p className="font-medium text-muted-foreground tabular-nums">{mode === "ngn" ? "≈ " : ""}{formatUsdc(pot)} USDC</p>
+            </div>
+          ) : (
+            <p className="font-heading text-3xl font-bold leading-none tracking-tight tabular-nums">{formatUsdc(pot)} USDC</p>
+          )}
+          <p className="leading-relaxed">
             {members} people each pay{" "}
             {shareNgn !== null && mode === "ngn"
               ? `${formatNgn(shareNgn)} (≈ ${formatUsdc(amount)} USDC)`
@@ -185,8 +256,8 @@ export function CircleForm({ onChange }: { onChange: (s: FormSettings | null) =>
               : `${formatUsdc(pot)} USDC${shareNgn !== null ? ` (≈ ${formatNgn(shareNgn * members)})` : ""}`}
             .
           </p>
-          {shareNgn !== null ? <p className="mt-2 text-muted-foreground">Naira values change with the exchange rate.</p> : null}
-        </div>
+          {shareNgn !== null ? <p className="text-muted-foreground">Naira values change with the exchange rate.</p> : null}
+        </section>
       ) : null}
     </div>
   );

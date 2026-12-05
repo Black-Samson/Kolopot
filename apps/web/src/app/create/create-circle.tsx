@@ -1,13 +1,14 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { CheckCircle2, Send, UserPlus } from "lucide-react";
+import { Loader2, Send, ShieldCheck, UserPlus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Money, RateNote } from "@/components/kolopot/money";
+import { Money, NairaFirst, RateNote } from "@/components/kolopot/money";
 import { periodText } from "@/components/kolopot/members";
-import { Notice } from "@/components/kolopot/page-shell";
+import { ActionBar, Notice, Panel } from "@/components/kolopot/page-shell";
+import { PaidTick } from "@/components/kolopot/paid-tick";
 import { WalletPanel } from "@/components/kolopot/wallet-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { api, type BuiltTxJson, type RateJson } from "@/lib/client/api";
@@ -67,7 +68,7 @@ export function CreateCircle({ botUsername }: { botUsername: string | null }) {
     };
     const p = run();
     toast.promise(p, {
-      loading: "Creating your circle…",
+      loading: "Approve in your wallet, then we create it on Solana…",
       success: "Circle created. Your group has been told.",
       error: (e: Error) => e.message,
     });
@@ -84,20 +85,21 @@ export function CreateCircle({ botUsername }: { botUsername: string | null }) {
     return (
       <div className="flex flex-col gap-4">
         <Notice tone="success">
-          <span className="flex items-center gap-2 font-semibold">
-            <CheckCircle2 className="size-4 text-success" /> {name} is ready.
-          </span>
-          <span className="mt-1 block">
-            I&apos;ve posted it in your group. Members send /join to take a seat. As the organiser you don&apos;t get a
-            seat automatically: join too if you&apos;re saving with them.
+          <span className="flex items-center gap-3">
+            <PaidTick />
+            <span>
+              <span className="block font-semibold">{name} is ready.</span>
+              I&apos;ve posted it in your group. Members send /join to take a seat. As the organiser you don&apos;t get a
+              seat automatically: join too if you&apos;re saving with them.
+            </span>
           </span>
         </Notice>
         <a href={`/c/${created.circle}/join`} className={buttonVariants({ size: "lg" })}>
-          <UserPlus /> Take a seat myself
+          <UserPlus aria-hidden /> Take a seat myself
         </a>
         {botUsername ? (
           <a href={`https://t.me/${botUsername}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
-            <Send /> Go back to Telegram
+            <Send aria-hidden /> Go back to Telegram
           </a>
         ) : null}
       </div>
@@ -105,35 +107,47 @@ export function CreateCircle({ botUsername }: { botUsername: string | null }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-1 flex-col gap-4">
       {/* Wallet first: on a phone, opening the page in Phantom reloads it, so do that before typing. */}
       <WalletPanel expected={wallet} />
       {preset ? (
-        <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-          <p className="text-lg font-semibold">{preset.name}</p>
-          <div className="flex flex-col gap-1 text-sm">
-            <span className="text-muted-foreground">Each member puts in, {periodText(preset.periodSeconds)}</span>
-            <Money base={preset.amount.toString()} rate={rate} />
-          </div>
-          <div className="flex flex-col gap-1 text-sm">
-            <span className="text-muted-foreground">
-              {preset.members} members, {preset.members} rounds. Each round one member gets the pot
+        <Panel>
+          <p className="font-heading text-lg font-semibold">{preset.name}</p>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm text-muted-foreground">
+              Pot each round: {preset.members} members, {preset.members} rounds. Each round one member gets it
             </span>
-            <Money base={(preset.amount * BigInt(preset.members)).toString()} rate={rate} />
+            <NairaFirst base={(preset.amount * BigInt(preset.members)).toString()} rate={rate} size="lg" />
           </div>
-          <RateNote rate={rate} />
-        </div>
+          <p className="text-sm text-muted-foreground">
+            Each member puts in <Money inline base={preset.amount.toString()} rate={rate} /> {periodText(preset.periodSeconds)}.
+          </p>
+          <div className="border-t pt-3">
+            <RateNote rate={rate} />
+          </div>
+        </Panel>
       ) : (
         <CircleForm onChange={onFormChange} />
       )}
-      <p className="text-sm text-muted-foreground">
-        The money will be held by the Kolopot program on Solana, not by you or anyone else. Creating the circle costs a
-        small refundable network deposit (about 0.003 SOL), returned when the circle is closed.
+      <p className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
+        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+        <span>
+          The money will be held by the Kolopot program on Solana, not by you or anyone else. Creating the circle costs a
+          small refundable network deposit (about 0.003 SOL), returned when the circle is closed.
+        </span>
       </p>
       {publicKey ? (
-        <Button size="lg" disabled={busy || !chosen || publicKey.toBase58() !== wallet} onClick={() => void create()}>
-          {busy ? "Check your wallet…" : "Create the circle"}
-        </Button>
+        <ActionBar>
+          <Button size="lg" disabled={busy || !chosen || publicKey.toBase58() !== wallet} onClick={() => void create()}>
+            {busy ? (
+              <>
+                <Loader2 className="animate-spin" aria-hidden /> Check your wallet…
+              </>
+            ) : (
+              "Create the circle"
+            )}
+          </Button>
+        </ActionBar>
       ) : null}
     </div>
   );
