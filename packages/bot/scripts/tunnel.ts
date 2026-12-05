@@ -7,8 +7,9 @@
 // - Writes the tunnel URL to <repo>/.dev/tunnel-url. In dev, the web app reads it, so every
 //   link the bot sends points at the tunnel. No restart needed when the URL changes.
 // - The quick-tunnel URL is random and changes every time you start this.
-// - Ctrl+C closes the tunnel, deletes the file and removes the webhook (it would point at a
-//   dead address). Run `pnpm --filter @kolopot/bot set-webhook` to point it back at production.
+// - Uses the dev bot (TELEGRAM_DEV_BOT_TOKEN), never the production bot on Vercel. See dev-bot.ts.
+// - Ctrl+C closes the tunnel, deletes the file and removes the dev bot's webhook (it would
+//   point at a dead address). The production bot is never touched.
 import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -16,6 +17,9 @@ import { fileURLToPath } from "node:url";
 import { Api } from "grammy";
 import { parseBotConfig, redact } from "../src/index";
 import { setWebhook, webhookSecret } from "./webhook-lib";
+import { useDevBot } from "./dev-bot";
+
+useDevBot();
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const FILE = join(REPO, ".dev/tunnel-url");

@@ -7,15 +7,18 @@
 // - Turns on the dev-only /devattach command (never enabled in the webhook).
 // - Never prints the bot token or username.
 // - If `pnpm dev:tunnel` is running, links use the tunnel URL (from <repo>/.dev/tunnel-url).
-// - Long polling and a webhook can't run at the same time: starting this removes any webhook
-//   set on the bot (including the one dev:tunnel sets). Usually you want dev:tunnel instead,
-//   which runs the real webhook route; use this one only to test the bot without the website.
-//   Afterwards, `pnpm --filter @kolopot/bot set-webhook` points the bot back at production.
+// - Uses the dev bot (TELEGRAM_DEV_BOT_TOKEN), never the production bot on Vercel. See dev-bot.ts.
+// - Long polling and a webhook can't run at the same time: starting this removes the dev bot's
+//   webhook (the one dev:tunnel sets). Usually you want dev:tunnel instead, which runs the real
+//   webhook route; use this one only to test the bot without the website.
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getConfig } from "@kolopot/core";
 import { canUseUrlButtons, COMMANDS, createBot, createCore, parseBotConfig, redact } from "../src/index";
+import { useDevBot } from "./dev-bot";
+
+useDevBot();
 
 function tunnelUrl(): string | null {
   const file = join(resolve(dirname(fileURLToPath(import.meta.url)), "../../.."), ".dev/tunnel-url");
