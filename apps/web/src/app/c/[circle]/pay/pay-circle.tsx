@@ -1,14 +1,18 @@
 "use client";
 
+import { formatUsdcWithUnit } from "@kolopot/core/format";
 import { useWallet } from "@solana/wallet-adapter-react";
-import { CheckCircle2, Gift, Send, Smartphone } from "lucide-react";
+import { Gift, Loader2, Send, Smartphone } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { FaucetButton } from "@/components/kolopot/faucet-button";
 import { Members, TestTokenNote } from "@/components/kolopot/members";
-import { Money, RateNote } from "@/components/kolopot/money";
-import { Notice } from "@/components/kolopot/page-shell";
+import { NairaFirst, PayAmountNote, payLabel, RateNote } from "@/components/kolopot/money";
+import { ActionBar, Notice, Panel } from "@/components/kolopot/page-shell";
+import { PaidTick } from "@/components/kolopot/paid-tick";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { SolanaPayQr, useSolanaPayRequest } from "@/components/kolopot/solana-pay-qr";
 import { useWalletEnvironment, WalletPanel } from "@/components/kolopot/wallet-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -49,7 +53,12 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
   const solanaPayUrl = useSolanaPayRequest(address, payable, onQrPaid);
 
   if (error && !data) return <Notice tone="error">{error}</Notice>;
-  if (!data) return <p className="text-muted-foreground">Loading the circle…</p>;
+  if (!data)
+    return (
+      <p className="flex items-center gap-2 text-muted-foreground">
+        <Loader2 className="size-4 animate-spin" aria-hidden /> Loading the circle…
+      </p>
+    );
   const { circle: c, rate } = data;
   const me = publicKey?.toBase58() ?? null;
   const mine = c.members.find((m) => m.wallet === me);
@@ -61,7 +70,10 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
       await reportAndRefresh(signature);
     })();
     toast.promise(p, {
-      loading: kind === "contribute" ? "Paying your share…" : "Releasing the pot…",
+      loading:
+        kind === "contribute"
+          ? "Approve in your wallet, then we confirm it on Solana…"
+          : "Approve in your wallet, then we release the pot on Solana…",
       success: kind === "contribute" ? "Paid! The group has been told." : "Pot released! The group has been told.",
       error: (e: Error) => e.message,
     });
@@ -77,10 +89,10 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
 
   if (c.status === "open") {
     return (
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         <Notice>
-          {data.name ?? "This circle"} hasn&apos;t started yet: {c.members.length} of {c.maxMembers} seats taken. Payments
-          start once it&apos;s full.
+          <span className="font-semibold text-foreground">{data.name ?? "This circle"} hasn&apos;t started yet.</span>{" "}
+          {c.members.length} of {c.maxMembers} seats taken. Payments start once it&apos;s full.
         </Notice>
         <a href={`/c/${address}/join`} className={buttonVariants({ size: "lg" })}>
           Take a seat
@@ -89,42 +101,64 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
     );
   }
   if (c.status === "completed") {
-    return <Notice tone="success">{data.name ?? "This circle"} has finished: every member has had their turn. 🎉</Notice>;
+    return (
+      <Notice tone="success">
+        <span className="flex items-center gap-3">
+          <PaidTick />
+          <span>
+            <span className="block font-semibold">{data.name ?? "This circle"} has finished.</span>
+            Every member has had their turn.
+          </span>
+        </span>
+      </Notice>
+    );
   }
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4">
-        <div className="flex items-baseline justify-between">
-          <p className="text-lg font-semibold">{data.name ?? "Savings circle"}</p>
-          <p className="text-sm text-muted-foreground">
-            Round {c.currentRound + 1} of {c.totalRounds}
-          </p>
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-sm text-muted-foreground">Each share this round</span>
-          <Money base={c.contributionAmount} rate={rate} big />
-        </div>
-        <div className="flex flex-col gap-1 text-sm">
-          <span className="text-muted-foreground">Pot for {nameOf(c, c.nextRecipient)}</span>
-          <Money base={c.potSize} rate={rate} />
-        </div>
-        <RateNote rate={rate} />
-        {data.testToken ? <TestTokenNote /> : null}
-      </div>
+  const paidCount = c.members.filter((m) => m.paid).length;
 
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-semibold">
-          {c.members.filter((m) => m.paid).length} of {c.members.length} paid
-        </p>
+  return (
+    <div className="flex flex-1 flex-col gap-4">
+      {/* Pot card: ₦ big first, the exact USDC under it. */}
+      <Panel>
+        <div className="flex items-center justify-between gap-3">
+          <p className="truncate font-heading text-lg font-semibold">{data.name ?? "Savings circle"}</p>
+          <Badge variant="outline" className="shrink-0">
+            Round {c.currentRound + 1} of {c.totalRounds}
+          </Badge>
+        </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm text-muted-foreground">Pot for {nameOf(c, c.nextRecipient)}</span>
+          <NairaFirst base={c.potSize} rate={rate} />
+        </div>
+        <div className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between text-sm">
+            <span className="font-semibold">
+              {paidCount} of {c.members.length} paid
+            </span>
+            {c.waitingOn.length > 0 ? (
+              <span className="text-muted-foreground">{c.waitingOn.length} to go</span>
+            ) : (
+              <span className="font-semibold text-success">All in</span>
+            )}
+          </div>
+          <Progress value={(paidCount / Math.max(1, c.members.length)) * 100} aria-label={`${paidCount} of ${c.members.length} paid`} />
+        </div>
+        <div className="flex flex-col gap-1.5 border-t pt-3">
+          <RateNote rate={rate} />
+          {data.testToken ? <TestTokenNote /> : null}
+        </div>
+      </Panel>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold text-muted-foreground">This round</h2>
         <Members circle={c} me={me} />
-      </div>
+      </section>
 
       {c.roundComplete ? (
-        <div className="flex flex-col gap-3">
+        <>
           <Notice tone="success">
             <span className="flex items-center gap-2 font-semibold">
-              <Gift className="size-4 text-success" /> Everyone has paid!
+              <Gift className="size-4 text-success" aria-hidden /> Everyone has paid!
             </span>
             <span className="mt-1 block">
               The pot can go to {nameOf(c, c.nextRecipient)} now. Anyone can release it: the program only ever pays this
@@ -133,21 +167,35 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
           </Notice>
           <WalletPanel />
           {publicKey ? (
-            <Button size="lg" variant="accent" disabled={busy !== null} onClick={() => void run("payout")}>
-              {busy === "release" ? "Check your wallet…" : "Release the pot"}
-            </Button>
+            <ActionBar>
+              <Button size="lg" variant="accent" disabled={busy !== null} onClick={() => void run("payout")}>
+                {busy === "release" ? (
+                  <>
+                    <Loader2 className="animate-spin" aria-hidden /> Check your wallet…
+                  </>
+                ) : (
+                  <>
+                    <Gift aria-hidden /> Release the pot
+                  </>
+                )}
+              </Button>
+            </ActionBar>
           ) : null}
-        </div>
+        </>
       ) : mobile && installed.length === 0 && !publicKey ? (
         // Phone, outside a wallet app (Telegram's browser, Safari): reopen this page inside the
         // wallet app first (Phantom's browse link works on phones), where "Pay my share" works.
         // Solana Pay is the alternative: the wallet opens with the payment ready.
-        <div className="flex flex-col gap-3">
+        <Panel>
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-semibold">Your share: {formatUsdcWithUnit(BigInt(c.contributionAmount))}</h2>
+            <PayAmountNote base={c.contributionAmount} rate={rate} />
+          </div>
           <WalletPanel mobileIntro="To pay, open this page in your wallet app:" />
           {solanaPayUrl ? (
             <>
               <a href={solanaPayUrl.toString()} className={buttonVariants({ size: "lg", variant: "outline" })}>
-                <Smartphone /> Pay with Solana Pay
+                <Smartphone aria-hidden /> {payLabel(c.contributionAmount)} with Solana Pay
               </a>
               <p className="text-sm text-muted-foreground">
                 Solana Pay opens your wallet app with the payment ready to approve. This page and the group update by
@@ -155,37 +203,47 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
               </p>
             </>
           ) : null}
-        </div>
+        </Panel>
       ) : (
-        <div className="flex flex-col gap-3">
+        <>
           <WalletPanel />
           {publicKey && !mine ? (
             <Notice tone="error">This wallet isn&apos;t in the circle. Switch to the wallet you joined with.</Notice>
           ) : null}
           {mine?.paid ? (
             <Notice tone="success">
-              <span className="flex items-center gap-2 font-semibold">
-                <CheckCircle2 className="size-4 text-success" /> You&apos;ve paid round {c.currentRound + 1}.
+              <span className="flex items-center gap-3">
+                <PaidTick />
+                <span>
+                  <span className="block font-semibold">You&apos;ve paid round {c.currentRound + 1}.</span>
+                  Still waiting on: {c.waitingOn.map((w) => nameOf(c, w)).join(", ")}.
+                </span>
               </span>
-              <span className="mt-1 block">Still waiting on: {c.waitingOn.map((w) => nameOf(c, w)).join(", ")}.</span>
             </Notice>
           ) : null}
-          {mine && !mine.paid ? (
-            <>
-              <Button size="lg" disabled={busy !== null} onClick={() => void run("contribute")}>
-                {busy === "pay" ? "Check your wallet…" : "Pay my share"}
-              </Button>
-              {data.faucetEnabled && me ? <FaucetButton wallet={me} onDone={() => void refresh()} /> : null}
-            </>
-          ) : null}
+          {mine && !mine.paid && data.faucetEnabled && me ? <FaucetButton wallet={me} onDone={() => void refresh()} /> : null}
           {/* On a computer, the QR is the easy way to pay with the phone app. */}
           {solanaPayUrl && !mine?.paid ? <SolanaPayQr url={solanaPayUrl} open={!mobile && !publicKey} /> : null}
-        </div>
+          {mine && !mine.paid ? (
+            <ActionBar>
+              <Button size="lg" disabled={busy !== null} onClick={() => void run("contribute")}>
+                {busy === "pay" ? (
+                  <>
+                    <Loader2 className="animate-spin" aria-hidden /> Check your wallet…
+                  </>
+                ) : (
+                  payLabel(c.contributionAmount)
+                )}
+              </Button>
+              <PayAmountNote base={c.contributionAmount} rate={rate} />
+            </ActionBar>
+          ) : null}
+        </>
       )}
 
       {botUsername ? (
         <a href={`https://t.me/${botUsername}`} className={buttonVariants({ variant: "ghost" })}>
-          <Send /> Back to Telegram
+          <Send aria-hidden /> Back to Telegram
         </a>
       ) : null}
     </div>

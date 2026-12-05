@@ -7,7 +7,7 @@ export const metadata = { title: "Pay your share · Kolopot" };
 
 export default function PayPage() {
   return (
-    <PageShell title="Pay your share">
+    <PageShell title="Pay your share" subtitle="The money goes into the circle's vault on Solana, not to a person.">
       <Suspense>
         <PayCircle botUsername={botUsername()} />
       </Suspense>
