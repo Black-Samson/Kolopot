@@ -2,8 +2,9 @@
 // in .env), so pointing a webhook at a tunnel or long polling never steals the production bot,
 // which lives on Vercel. Call this first in every dev-only script.
 //
-// Without a dev token the script stops, unless you pass --prod-bot (it then takes over the
-// production bot until you run `pnpm --filter @kolopot/bot set-webhook <production URL>`).
+// There is no override: without a dev token the script stops. Scripts also call
+// refuseProductionBot() (webhook-lib.ts), which asks Telegram whose token it is, so pasting the
+// production token into TELEGRAM_DEV_BOT_TOKEN is refused too.
 export function useDevBot(): void {
   const dev = process.env.TELEGRAM_DEV_BOT_TOKEN?.trim();
   if (dev) {
@@ -12,15 +13,9 @@ export function useDevBot(): void {
     console.log("Using the dev bot (TELEGRAM_DEV_BOT_TOKEN).");
     return;
   }
-  if (process.argv.includes("--prod-bot")) {
-    console.warn("Warning: using the PRODUCTION bot. The deployed bot stops answering until you run");
-    console.warn("  pnpm --filter @kolopot/bot set-webhook <production URL>");
-    return;
-  }
   console.error(
-    "No TELEGRAM_DEV_BOT_TOKEN in .env. Local testing would take the production bot away from Vercel.\n" +
-      "Create a second bot in @BotFather and put its token in TELEGRAM_DEV_BOT_TOKEN (see docs/LOCAL-TESTING.md),\n" +
-      "or pass --prod-bot if you really mean to use the production bot.",
+    "No TELEGRAM_DEV_BOT_TOKEN in .env. Local scripts never use the production bot.\n" +
+      "Create a second bot in @BotFather and put its token in TELEGRAM_DEV_BOT_TOKEN (see docs/LOCAL-TESTING.md).",
   );
   process.exit(1);
 }

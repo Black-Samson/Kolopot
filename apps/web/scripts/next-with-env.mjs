@@ -11,13 +11,17 @@ const envFile = fileURLToPath(new URL("../../../.env", import.meta.url));
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 // `next dev` talks to Telegram as the separate dev bot (TELEGRAM_DEV_BOT_TOKEN in .env), so
-// local testing never touches the production bot or its webhook. build/start are untouched.
+// local testing never touches the production bot or its webhook. Without a dev token the
+// production token is removed: the pages still run, the Telegram parts don't. build/start
+// are untouched.
 if (process.argv[2] === "dev" && process.env.TELEGRAM_DEV_BOT_TOKEN) {
   process.env.TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_DEV_BOT_TOKEN;
   process.env.TELEGRAM_BOT_USERNAME = process.env.TELEGRAM_DEV_BOT_USERNAME ?? "";
   console.log("Using the dev bot (TELEGRAM_DEV_BOT_TOKEN).");
 } else if (process.argv[2] === "dev") {
-  console.log("Note: no TELEGRAM_DEV_BOT_TOKEN in .env, so this uses the production bot's token.");
+  delete process.env.TELEGRAM_BOT_TOKEN;
+  delete process.env.TELEGRAM_BOT_USERNAME;
+  console.log("Note: no TELEGRAM_DEV_BOT_TOKEN in .env. Local dev never uses the production bot, so Telegram features are off.");
 }
 
 const nextBin = createRequire(import.meta.url).resolve("next/dist/bin/next");

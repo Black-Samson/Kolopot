@@ -16,7 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Api } from "grammy";
 import { parseBotConfig, redact } from "../src/index";
-import { setWebhook, webhookSecret } from "./webhook-lib";
+import { refuseProductionBot, setWebhook, webhookSecret } from "./webhook-lib";
 import { useDevBot } from "./dev-bot";
 
 useDevBot();
@@ -49,6 +49,7 @@ async function main() {
   const config = parseBotConfig(process.env);
   webhookSecret(); // fail early with a clear message
   const api = new Api(config.token);
+  await refuseProductionBot(api); // before any webhook change, including the delete on Ctrl+C
 
   try {
     const local = await fetch(`http://localhost:${PORT}/api/faucet`, { signal: AbortSignal.timeout(30000) });

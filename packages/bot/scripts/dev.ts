@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import { getConfig } from "@kolopot/core";
 import { canUseUrlButtons, COMMANDS, createBot, createCore, parseBotConfig, redact } from "../src/index";
 import { useDevBot } from "./dev-bot";
+import { refuseProductionBot } from "./webhook-lib";
 
 useDevBot();
 
@@ -41,6 +42,7 @@ async function main() {
   }
 
   const bot = createBot(createCore(), { config, devTools: true });
+  await refuseProductionBot(bot.api); // long polling removes the webhook: never on the production bot
   await bot.api.setMyCommands([...COMMANDS]);
 
   if (!canUseUrlButtons(config.webUrl)) {
