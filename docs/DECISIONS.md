@@ -109,3 +109,10 @@ Latest stable Anchor is 1.2.2 (pinned with Solana CLI 4.1.2 in Anchor.toml). Its
 - Nothing else depended on a long-running process: module-level caches (bot, Supabase client, RPC connection) are rebuilt per instance, and dedupe (`processed_txs`), links and caches live in Supabase. The tunnel-URL file is only read when `NODE_ENV !== "production"`.
 - **Local testing vs production:** `dev:tunnel` used to point the one bot's webhook at the tunnel, which would steal it from Vercel. Now local testing uses a second bot (`TELEGRAM_DEV_BOT_TOKEN`, `TELEGRAM_DEV_BOT_USERNAME`): `next-with-env.mjs dev` swaps it in for `next dev`, and `dev:tunnel` / `dev:bot` swap it in or refuse to start (unless `--prod-bot`). Same Supabase and devnet; wallet links are per Telegram user, so they carry over between bots.
 - **Reminders (Prompt 12, not built yet):** the GitHub Actions workflow will need `CRON_SECRET` and the URL `https://kolopot.vercel.app/api/cron/reminders` as repo secrets.
+
+## 2026-12-05 — Live test on production (iPhone)
+- **Full cycle worked on https://kolopot.vercel.app** (tested by Odefunso): create, join, both members paid, pot released. No local terminals involved.
+- **"Pay with Phantom" on iPhone asked to connect first**, for both buttons:
+  - the Telegram button under `/pay` (Phantom browse universal link → pay page in Phantom's browser): connect, then pay. As expected.
+  - the pay page's `solana:` button under "Other ways to pay": also asked to connect first. This does **not** match the 2022 Phantom blog's "transaction preview" claim (see 4 Dec); on this iPhone it did not go straight to the payment.
+- So on iPhone both routes end in the same connect → pay → approve steps, and both worked. No code change for now. Not tested: whether a returning user skips the connect step on the second payment (`autoConnect` is on).

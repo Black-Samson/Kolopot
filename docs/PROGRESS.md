@@ -48,5 +48,5 @@ Claude Code appends to this file at the end of each session (see "End-of-session
 - 17 env vars set in Production (secrets as Sensitive), `CRON_SECRET` generated.
 - Local testing now uses a separate dev bot (`TELEGRAM_DEV_BOT_*`); `dev:tunnel` refuses to start without it.
 - Checked: Vercel build Ready; `/`, `/link`, `/create` and `/api/rates` return 200 on production (live CoinGecko rate with attribution); `/api/telegram` without the secret returns 401; `set-webhook --info` shows the production URL, 0 pending updates.
-- Not yet checked by a human: `/status`, `/newcircle`, `/pay` in the "ajo" group from the phone with the PC off.
+- Checked by Odefunso on production with the PC off: full cycle (create, join, both paid, pot released). On iPhone, both "Pay with Phantom" buttons asked to connect first (see DECISIONS.md).
 - Next step: Prompt 9 (circle dashboard).
