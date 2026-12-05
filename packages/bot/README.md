@@ -18,6 +18,7 @@ Telegram adapter (grammY). It never touches Solana or Supabase directly: `create
 | `/join` | group | DMs the join link (or the link-wallet step first). If the bot can't DM yet, replies with a "Get my join link" button. |
 | `/pay` | group or private | **Pay with Phantom** (Phantom browse link to the pay page) + **Other ways to pay**, the share in USDC and ₦, then a Solana Pay QR image. Says if already paid / not a member / not started. In private chat it covers every circle you're in. |
 | `/status` | group | Round X of N, ✅/⏳ per member (@username if linked), whose turn, pot in USDC and ₦, dashboard link. |
+| `/card` | group | Sends the circle's status picture (`/api/og/status/<circle>`) with links to the dashboard and value card. Falls back to a link if Telegram can't fetch it (e.g. localhost). |
 | `/faucet` | anywhere | Devnet only: 100 test USDC (+ a little SOL if the wallet is empty) to your linked wallet, once per 24 h. |
 | `/help` | anywhere | How it works. |
 | `/devattach <circle> [name]` | group, **local dev only** (dev runner, or `next dev` through the tunnel), group admins only | Attaches an existing devnet circle to the group. |

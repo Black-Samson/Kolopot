@@ -7,8 +7,8 @@ and caches. Money state always comes from the Solana program.
 |---|---|
 | `users` | Telegram user id ↔ linked wallet (a wallet belongs to one user only) |
 | `link_nonces` | Single-use, 10-minute codes for wallet linking |
-| `circles` | Telegram chat ↔ on-chain circle address |
-| `rate_cache` | Cached CoinGecko responses |
+| `circles` | Telegram chat ↔ on-chain circle address, and when its group was last reminded |
+| `rate_cache` | Cached CoinGecko responses, and decoded circle transactions (`tx_events:v1:<signature>`) |
 | `p2p_rates` | Manually entered P2P rates, each with `source` and `observed_at` |
 | `processed_txs` | Transactions already verified and announced in the group (no double announcements) |
 | `faucet_claims` | Devnet test-USDC faucet: last claim per wallet (once per 24 h) |
@@ -25,7 +25,8 @@ the server can call, so `check-supabase` can confirm RLS from code.
 3. Click **+ New query** (or the **+** next to the query tabs) to get an empty editor.
 4. Open the migration file in your code editor, select everything, copy it, and paste it into
    the Supabase editor. Run them in order, one at a time: `0001_init.sql`, then
-   `0002_tx_and_faucet.sql` (processed transactions, faucet claims and `kolopot_claim_faucet()`).
+   `0002_tx_and_faucet.sql` (processed transactions, faucet claims and `kolopot_claim_faucet()`),
+   then `0003_reminders.sql` (adds `circles.last_reminded_at` for the reminders job).
 5. Click **Run** (bottom right), or press Ctrl+Enter.
    - You should see **"Success. No rows returned"**.
    - If Supabase shows a warning dialog about "destructive operations" (it flags `revoke`),

@@ -66,11 +66,30 @@ The web app and the bot (a webhook inside it) run on Vercel. Every push to `main
   and secrets (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `COINGECKO_API_KEY`,
   `SUPABASE_SERVICE_ROLE_KEY`, `FAUCET_SECRET_KEY`, `CRON_SECRET`) as *Sensitive*. `NEXT_PUBLIC_*`
   values are baked in at build time: redeploy after changing one.
+- Apply every migration in `supabase/migrations/` (see `supabase/README.md`).
 - After the first deploy, point the bot at it:
 ```bash
 pnpm --filter @kolopot/bot set-webhook https://kolopot.vercel.app   # with the secret token
 pnpm --filter @kolopot/bot set-webhook --info   # where it points and Telegram's last error
 ```
+
+### Reminders (GitHub Actions)
+Vercel's free cron runs once a day, so `.github/workflows/reminders.yml` calls
+`GET /api/cron/reminders` every 6 hours instead. A group gets one reminder per circle per day
+(Lagos time), once a round has been open for more than half its period and someone hasn't paid.
+Repository secrets (Settings → Secrets and variables → Actions):
+- `CRON_SECRET`: the same value as on Vercel.
+- `REMINDERS_URL`: `https://kolopot.vercel.app/api/cron/reminders`.
+
+Run it by hand from the **Actions** tab (**Reminders → Run workflow**). The optional
+`test_circle` input checks only that circle and skips the half-period wait (still once a day).
+
+## Pages
+- `/c/<circle>`: public dashboard (no wallet needed): status, pot in USDC and ₦, turn order
+  with paid/waiting, and a timeline of on-chain events linking to Solana Explorer.
+- `/c/<circle>/value`: "Your pot in dollars and naira": the ₦ per USDC chart from CoinGecko
+  (3M / 1Y / 3Y / All) and what members paid in, valued at each payment day's rate vs today.
+- `/api/og/status/<circle>`: the status picture (PNG) to share, also sent by `/card`.
 
 ## Repo structure
 ```
