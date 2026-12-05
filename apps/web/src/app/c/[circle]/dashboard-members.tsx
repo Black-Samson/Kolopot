@@ -3,7 +3,7 @@ import { Avatar } from "@/components/kolopot/members";
 import { Badge } from "@/components/ui/badge";
 import { shortWallet, type CircleJson } from "@/lib/client/api";
 
-/** Members in payout order with this round's paid / waiting state. Icon + word, never colour alone. */
+/** Members in payout order with this round's payment ("Paid ✓" / "Not paid yet"); "received their pot" is a separate note. Icon + word, never colour alone. */
 export function DashboardMembers({ circle }: { circle: CircleJson }) {
   if (circle.members.length === 0) {
     return <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">No one has joined yet.</p>;
@@ -32,11 +32,11 @@ export function DashboardMembers({ circle }: { circle: CircleJson }) {
             {circle.status === "active" ? (
               m.paid ? (
                 <Badge variant="success">
-                  <CheckCircle2 aria-hidden /> Paid
+                  Paid <CheckCircle2 aria-hidden />
                 </Badge>
               ) : (
                 <Badge variant="secondary">
-                  <Clock aria-hidden /> Waiting
+                  <Clock aria-hidden /> Not paid yet
                 </Badge>
               )
             ) : m.received ? (

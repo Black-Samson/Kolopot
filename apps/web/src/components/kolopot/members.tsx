@@ -47,11 +47,11 @@ export function Members({ circle, me }: { circle: CircleJson; me?: string | null
           {active ? (
             m.paid ? (
               <Badge variant="success">
-                <CheckCircle2 aria-hidden /> Paid
+                Paid <CheckCircle2 aria-hidden />
               </Badge>
             ) : (
               <Badge variant="secondary">
-                <Clock aria-hidden /> Waiting
+                <Clock aria-hidden /> Not paid yet
               </Badge>
             )
           ) : m.isNextRecipient ? (
