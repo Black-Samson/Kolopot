@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Connection } from "@solana/web3.js";
 import { resetConfigForTests } from "./config";
-import { getCircleHistory } from "./history";
+import { clearHistoryCacheForTests, getCircleHistory, type DecodedTx, type TxEventStore } from "./history";
 
 // Real devnet transactions of circle CMvu… (program GZdg…): create, then two joins.
 const PROGRAM = "GZdgwNqrftaedYB3rNPXnXU2ivHoTrR874Fpw5aN7bKz";
@@ -35,18 +35,14 @@ const TXS = {
 
 type Tx = (typeof TXS)[keyof typeof TXS];
 
-function fakeConnection(newestFirst: Tx[], opts: { shuffle?: boolean; failed?: string[] } = {}) {
+function fakeConnection(newestFirst: Tx[], opts: { failed?: string[] } = {}) {
   const conn = {
     getSignaturesForAddress: vi.fn(async () =>
       newestFirst.map((t) => ({ signature: t.sig, blockTime: t.time, err: opts.failed?.includes(t.sig) ? { x: 1 } : null })),
     ),
-    getTransactions: vi.fn(async (sigs: string[]) => {
-      const out = sigs.map((s) => {
-        const t = newestFirst.find((x) => x.sig === s)!;
-        return { blockTime: t.time, transaction: { signatures: [t.sig] }, meta: { err: null, logMessages: t.logs } };
-      });
-      // RPC batch responses can come back in any order.
-      return opts.shuffle ? [...out].reverse() : out;
+    getTransaction: vi.fn(async (sig: string) => {
+      const t = newestFirst.find((x) => x.sig === sig)!;
+      return { blockTime: t.time, transaction: { signatures: [t.sig] }, meta: { err: null, logMessages: t.logs } };
     }),
   };
   return conn as unknown as Connection & typeof conn;
@@ -57,6 +53,7 @@ describe("getCircleHistory", () => {
     vi.stubEnv("NEXT_PUBLIC_KOLOPOT_PROGRAM_ID", PROGRAM);
     vi.stubEnv("NEXT_PUBLIC_USDC_MINT", "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU");
     resetConfigForTests();
+    clearHistoryCacheForTests();
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -64,7 +61,7 @@ describe("getCircleHistory", () => {
   });
 
   it("decodes events per transaction, newest first", async () => {
-    const h = await getCircleHistory(CIRCLE, { connection: fakeConnection([TXS.join2, TXS.join1, TXS.create]) });
+    const h = await getCircleHistory(CIRCLE, { store: null, connection: fakeConnection([TXS.join2, TXS.join1, TXS.create]) });
     expect(h.truncated).toBe(false);
     expect(h.entries.map((e) => [e.signature, e.events.map((x) => x.kind)])).toEqual([
       [TXS.join2.sig, ["memberJoined"]],
@@ -76,19 +73,46 @@ describe("getCircleHistory", () => {
     expect(h.entries[0]!.time?.getTime()).toBe(TXS.join2.time * 1000);
   });
 
-  it("matches transactions by signature when the batch comes back out of order", async () => {
-    const h = await getCircleHistory(CIRCLE, { connection: fakeConnection([TXS.join2, TXS.join1, TXS.create], { shuffle: true }) });
-    expect(h.entries.map((e) => e.signature)).toEqual([TXS.join2.sig, TXS.join1.sig, TXS.create.sig]);
-    expect(h.entries[0]!.events[0]).toMatchObject({ kind: "memberJoined", slot: 1 });
-    expect(h.entries[2]!.events[0]!.kind).toBe("circleCreated");
-    expect(h.entries[2]!.time?.getTime()).toBe(TXS.create.time * 1000);
-  });
-
   it("skips failed transactions and events for other circles", async () => {
     const conn = fakeConnection([TXS.join2, TXS.join1], { failed: [TXS.join1.sig] });
-    const h = await getCircleHistory(CIRCLE, { connection: conn });
+    const h = await getCircleHistory(CIRCLE, { store: null, connection: conn });
     expect(h.entries.map((e) => e.signature)).toEqual([TXS.join2.sig]);
-    const other = await getCircleHistory("G1JTiPLjcm3qCLLwKQVzaakiyaS43MAZGhxNJaGonZvt", { connection: fakeConnection([TXS.join2]) });
+    const other = await getCircleHistory("G1JTiPLjcm3qCLLwKQVzaakiyaS43MAZGhxNJaGonZvt", { store: null, connection: fakeConnection([TXS.join2]) });
     expect(other.entries).toEqual([]);
+  });
+
+  it("only fetches transactions it hasn't decoded yet, and retries on 429", { timeout: 10_000 }, async () => {
+    const conn = fakeConnection([TXS.join1, TXS.create]);
+    await getCircleHistory(CIRCLE, { store: null, connection: conn });
+    expect(conn.getTransaction).toHaveBeenCalledTimes(2);
+
+    const next = fakeConnection([TXS.join2, TXS.join1, TXS.create]);
+    const real = next.getTransaction.getMockImplementation()!;
+    next.getTransaction.mockImplementationOnce(async () => {
+      throw new Error("failed to get transaction: Too many requests for a specific RPC call");
+    });
+    next.getTransaction.mockImplementation(real);
+    const h = await getCircleHistory(CIRCLE, { store: null, connection: next });
+    expect(h.entries.map((e) => e.signature)).toEqual([TXS.join2.sig, TXS.join1.sig, TXS.create.sig]);
+    // Only the new signature was asked for (once refused, once served).
+    expect(next.getTransaction.mock.calls.map((c) => c[0])).toEqual([TXS.join2.sig, TXS.join2.sig]);
+  });
+
+  it("reads decoded transactions from the shared store and saves new ones", async () => {
+    const saved = new Map<string, DecodedTx>();
+    const store: TxEventStore = {
+      getMany: async (sigs) => new Map([...saved].filter(([k]) => sigs.includes(k))),
+      putMany: async (m) => void m.forEach((v, k) => saved.set(k, v)),
+    };
+    const first = fakeConnection([TXS.join2, TXS.join1, TXS.create]);
+    await getCircleHistory(CIRCLE, { store, connection: first });
+    expect(first.getTransaction).toHaveBeenCalledTimes(3);
+    expect(saved.size).toBe(3);
+
+    clearHistoryCacheForTests(); // a new server instance
+    const second = fakeConnection([TXS.join2, TXS.join1, TXS.create]);
+    const h = await getCircleHistory(CIRCLE, { store, connection: second });
+    expect(second.getTransaction).not.toHaveBeenCalled();
+    expect(h.entries[0]!.events[0]).toMatchObject({ kind: "memberJoined", slot: 1 });
   });
 });
