@@ -7,7 +7,7 @@
 //     parameters (nobody can hand-edit chat/by);
 //   - the transaction's CircleCreated event (decoded from the chain) names the circle;
 //   - the circle account on-chain must have admin == the wallet `by` has linked *now*, and the
-//     same amount, seats and period as the link.
+//     same amount, seats and period as the link, and its token must be USDC (or our devnet test USDC).
 // Only then is the chat ↔ circle mapping stored.
 import {
   attachCircleToChat,
@@ -15,6 +15,7 @@ import {
   getChatForCircle,
   getCircle,
   getCircleForChat,
+  getConfig,
   getLinkedWallet,
   releaseTx,
   SignatureSchema,
@@ -66,6 +67,11 @@ async function attach(
     circle.periodSeconds !== link.periodSeconds
   ) {
     return fail(400, "This circle's settings don't match what was chosen.");
+  }
+  // Only USDC (or our devnet test USDC): a circle built by hand on any other token is refused.
+  const { usdcMint, testUsdcMint } = getConfig().solana;
+  if (circle.mint !== usdcMint.toBase58() && circle.mint !== testUsdcMint?.toBase58()) {
+    return fail(400, "This circle doesn't use USDC, so it can't be added to the group.");
   }
 
   const already = await getChatForCircle(circle.address);
