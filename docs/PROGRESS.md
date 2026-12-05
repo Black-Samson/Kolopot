@@ -42,3 +42,11 @@ Claude Code appends to this file at the end of each session (see "End-of-session
 - Fixed: "Back to Telegram" linked to `t.me/@bot` (broken).
 - Checked: core 76 + bot 116 tests, typecheck, lint. Headless iPhone 12: form summary for ₦10,000 × 5 weekly at the live rate (₦1,355.11 → 7.38 USDC, pot ≈ 36.90 USDC); pay page shows the right buttons on phone vs desktop, no JS errors. Devnet: a form-mode create transaction simulates OK, bad settings refused with plain messages; a Solana Pay payment (no reference, no page) was found and recorded by the server.
 - Not verified yet (needs the iPhone): whether the `solana:` button opens Phantom from Telegram's browser on iOS.
+
+## 2026-12-05 — Prompt 13: deployed to Vercel (ahead of 9–12)
+- Live: https://kolopot.vercel.app (Vercel Hobby, Fluid compute, GitHub `main` auto-deploys). Bot webhook → `https://kolopot.vercel.app/api/telegram` with the secret token.
+- 17 env vars set in Production (secrets as Sensitive), `CRON_SECRET` generated.
+- Local testing now uses a separate dev bot (`TELEGRAM_DEV_BOT_*`); `dev:tunnel` refuses to start without it.
+- Checked: Vercel build Ready; `/`, `/link`, `/create` and `/api/rates` return 200 on production (live CoinGecko rate with attribution); `/api/telegram` without the secret returns 401; `set-webhook --info` shows the production URL, 0 pending updates.
+- Not yet checked by a human: `/status`, `/newcircle`, `/pay` in the "ajo" group from the phone with the PC off.
+- Next step: Prompt 9 (circle dashboard).
