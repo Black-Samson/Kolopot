@@ -142,7 +142,8 @@ Add the dev bot to a Telegram group and send `/help`. A step-by-step test script
 ### Deploy (Vercel, free plan)
 - Vercel project: **Root Directory `apps/web`**, Next.js, Node 22.x, "Include files outside the root directory" on. Fluid compute is on (`apps/web/vercel.json`) so the Solana Pay watcher can run for up to ~4 minutes.
 - Environment variables: everything in `.env.example` except `TELEGRAM_DEV_BOT_*`, with `NEXT_PUBLIC_WEB_URL` set to the production URL. Mark keys and secrets as *Sensitive*. Redeploy after changing a `NEXT_PUBLIC_*` value (they're baked in at build time).
-- Point the bot at it: `pnpm --filter @kolopot/bot set-webhook https://kolopot.vercel.app` (check with `--info`).
+- Point the bot at it: `pnpm --filter @kolopot/bot set-webhook` (check with `--info`). For the production bot this script can only set `https://kolopot.vercel.app/api/telegram`; it refuses to delete it or point it elsewhere, and local dev scripts refuse the production bot entirely.
+- Webhook guard: `.github/workflows/webhook-guard.yml` runs every 2 hours. If the webhook is missing, wrong or showing recent errors, it sets it again (keeping pending messages), and it fails loudly if Vercel blocks `/api/telegram`. Repository secrets: `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET` (same as Vercel).
 - Reminders: Vercel's free cron runs only daily, so `.github/workflows/reminders.yml` calls `/api/cron/reminders` every 6 hours. Repository secrets: `CRON_SECRET` (same as Vercel) and `REMINDERS_URL` (`https://kolopot.vercel.app/api/cron/reminders`). A group gets at most one reminder per circle per day (Lagos time).
 
 ## Tests

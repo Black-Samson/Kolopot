@@ -27,8 +27,9 @@ Everything runs on your computer (WSL). A free Cloudflare quick tunnel gives it 
    (same as the main bot, so it sees commands in groups). Put the token in `.env` as
    `TELEGRAM_DEV_BOT_TOKEN=` and the username as `TELEGRAM_DEV_BOT_USERNAME=`. Make a small test
    group (e.g. "ajo-dev") and add the dev bot to it. Never set these two on Vercel.
-   `pnpm dev:web` / `dev:tunnel` / `dev:bot` all use the dev bot when it's set, and `dev:tunnel`
-   and `dev:bot` refuse to start without it.
+   `pnpm dev:web` / `dev:tunnel` / `dev:bot` all use the dev bot. `dev:tunnel` and `dev:bot`
+   refuse to start without it (there is no override), and also refuse if the token turns out to be
+   @Kolopot_bot's. Without it, `dev:web` runs the pages with Telegram turned off.
 6. **Phantom:** Settings → Developer Settings → turn on **Testnet Mode** and pick **Solana Devnet**
    (in the browser extension and in the iPhone app). Make two accounts (Account 1, Account 2).
 
@@ -96,6 +97,8 @@ In every case the group is told "✅ … paid", even if no Kolopot page is open.
 - The dev bot doesn't answer in the dev group: is tab 2 still running? Then check the dev bot
   is in that group with privacy mode disabled.
 - The production bot doesn't answer: `pnpm --filter @kolopot/bot set-webhook --info` shows its
-  webhook URL and Telegram's last error. It should be `https://kolopot.vercel.app/api/telegram`.
+  webhook URL and Telegram's last error. It should be `https://kolopot.vercel.app/api/telegram`;
+  `pnpm --filter @kolopot/bot set-webhook` puts it back (that's the only thing it will do to the
+  production bot). The **Webhook guard** GitHub workflow also checks and repairs it every 2 hours.
 - Phantom says the transaction may fail, or shows no USDC: check Testnet Mode → Solana Devnet.
 - "Not enough funds": tap **Get 100 test USDC**.

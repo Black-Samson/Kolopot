@@ -141,3 +141,9 @@ Latest stable Anchor is 1.2.2 (pinned with Solana CLI 4.1.2 in Anchor.toml). Its
 - **Program:** signer, PDA seeds/bump, `has_one` admin/mint, vault ATA, and recipient owner + mint checks are all present. No changes.
 - **Attribution:** "Data provided by CoinGecko" links on the landing page, create, join, pay, dashboard, value card, the `/card` picture and bot messages.
 - **Clean clone:** `git clone` → `pnpm install --frozen-lockfile` → `cp .env.example .env` → `pnpm build` succeeds; program (24), core (95) and bot (120) tests pass.
+
+## 2026-12-05 — Production webhook went missing
+- **Seen:** `getWebhookInfo` for @Kolopot_bot said "Current webhook: (none)" with 1 pending update, so the bot only answered while a local process was running.
+- **Cause:** the local `.env` has no `TELEGRAM_DEV_BOT_TOKEN`, so every local path fell back to the production token. Three of them remove the webhook: `dev:tunnel` deletes it on Ctrl+C (before 4 Dec it always used the one bot; after that, with `--prod-bot`), the long-polling `dev:bot` runner removes it on start, and `set-webhook --delete`. "(none)" with pending updates is exactly what a delete leaves. Which one ran last can't be told from Telegram's side.
+- **Fix:** `--prod-bot` is gone. `dev:tunnel` and `dev:bot` need the dev token *and* ask Telegram (`getMe`) whose token it is, refusing @Kolopot_bot. `set-webhook` may only point the production bot at `https://kolopot.vercel.app/api/telegram`, keeping pending updates; `--delete` and other URLs are refused for it. `next dev` no longer falls back to the production token. Unit tests cover the guards with a fake Telegram API.
+- **Safety net:** `.github/workflows/webhook-guard.yml`, every 2 hours: re-sets the webhook if it's missing, wrong, or Telegram logged an error in the last 3 hours, and checks `/api/telegram` answers our own 401 (not a Vercel protection 403). Re-set webhooks keep pending updates (`drop_pending_updates=false`).
