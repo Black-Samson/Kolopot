@@ -31,7 +31,10 @@ export interface Sender {
   send(chatId: number, message: M.Message): Promise<void>;
 }
 
-/** Sends a Message: URL buttons when the web URL allows it, else the links as plain text. */
+/**
+ * Sends a Message: URL buttons when the web URL allows it, else the links as plain text.
+ * A message with `qr` is ONE photo: the Solana Pay QR code, `text` as its caption, buttons under it.
+ */
 export function createSender(api: Api, webUrl: string): Sender {
   const buttons = canUseUrlButtons(webUrl);
   return {
@@ -47,15 +50,29 @@ export function createSender(api: Api, webUrl: string): Sender {
           text += "\n\n" + message.buttons.map((b) => `👉 ${M.esc(b.text)}: ${M.esc(b.url)}`).join("\n");
         }
       }
-      await api.sendMessage(chatId, text, {
-        parse_mode: "HTML",
-        link_preview_options: { is_disabled: true },
-        ...(reply_markup ? { reply_markup } : {}),
-      });
+      const extra = { parse_mode: "HTML" as const, ...(reply_markup ? { reply_markup } : {}) };
+      const sendText = () => api.sendMessage(chatId, text, { ...extra, link_preview_options: { is_disabled: true } });
+
       // A QR is only useful if a phone can reach the server (not on localhost).
-      if (message.qr && buttons) {
-        const png = await QRCode.toBuffer(message.qr.data, { type: "png", width: 512, margin: 2, errorCorrectionLevel: "M" });
-        await api.sendPhoto(chatId, new InputFile(png, "kolopot-pay.png"), { caption: message.qr.caption, parse_mode: "HTML" });
+      if (!message.qr || !buttons) {
+        await sendText();
+        return;
+      }
+      const png = await QRCode.toBuffer(message.qr, { type: "png", width: 512, margin: 2, errorCorrectionLevel: "M" });
+      const photo = () => new InputFile(png, "kolopot-pay.png");
+      if (M.visibleLength(text) > M.CAPTION_LIMIT) {
+        // Builders keep captions within the limit; if one ever doesn't, nothing is lost: text + buttons, then the QR.
+        await sendText();
+        await api.sendPhoto(chatId, photo());
+        return;
+      }
+      try {
+        await api.sendPhoto(chatId, photo(), { caption: text, ...extra });
+      } catch (e) {
+        // The bot can't message this person at all (403): let the caller handle it.
+        if (e instanceof GrammyError && e.error_code === 403) throw e;
+        // Any other photo failure: still deliver the words and the buttons.
+        await sendText();
       }
     },
   };

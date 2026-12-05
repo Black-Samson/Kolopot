@@ -1,11 +1,13 @@
 // Runs real updates through the bot with Telegram's API replaced by a recorder and a fake core.
 import { describe, expect, it } from "vitest";
 import type { ChatCircle, CircleView } from "@kolopot/core";
-import type { Bot } from "grammy";
+import { InputFile, type Bot } from "grammy";
 import type { Update } from "grammy/types";
 
 type UserFromGetMe = Bot["botInfo"];
 import { createBot } from "./bot";
+import * as M from "./messages";
+import { phantomBrowseLink } from "./phantom";
 import type { BotCore } from "./core";
 import type { FaucetResult } from "@kolopot/core";
 import { activeCircle, CIRCLE, RATE, USDC, W } from "./test/fixtures";
@@ -43,7 +45,7 @@ interface Setup {
 
 function setup(s: Setup = {}) {
   const sent: Array<{ chatId: number; text: string; buttons: string[]; parseMode: unknown }> = [];
-  const photos: Array<{ chatId: number; caption: string; photo: unknown }> = [];
+  const photos: Array<{ chatId: number; caption: string; photo: unknown; buttons: string[] }> = [];
   const faucetCalls: string[] = [];
   const attached: unknown[] = [];
   const detached: unknown[] = [];
@@ -108,7 +110,8 @@ function setup(s: Setup = {}) {
       const problems = telegramHtmlProblems(String(p.caption));
       if (problems.length) throw new Error(`Telegram would reject this caption (${problems.join("; ")})`);
       if (s.photoFails) return { ok: false, error_code: 400, description: "Bad Request: failed to get HTTP URL content" } as never;
-      photos.push({ chatId: Number(p.chat_id), caption: String(p.caption), photo: p.photo });
+      const kb = (p.reply_markup as { inline_keyboard?: Array<Array<{ text: string; url: string }>> } | undefined)?.inline_keyboard;
+      photos.push({ chatId: Number(p.chat_id), caption: String(p.caption), photo: p.photo, buttons: (kb ?? []).flat().map((b) => `${b.text} -> ${b.url}`) });
       return { ok: true, result: { message_id: 1000 + photos.length, date: 0, chat: { id: Number(p.chat_id), type: "private" } } } as never;
     }
     if (method === "getChatMember") {
@@ -312,17 +315,37 @@ describe("/join", () => {
 });
 
 describe("/pay", () => {
-  it("gives the unpaid member a pay button with USDC and ₦", async () => {
+  it("sends ONE message: the QR photo, the explanation as its caption, the pay buttons under it", async () => {
     const t = setup({ wallets: { [ADA]: W.chi } });
     await t.send("/pay");
-    expect(t.sent[0]?.text).toContain("Your share: 10.00 USDC (≈ ₦13,555.20)");
-    expect(t.sent[0]?.text).toContain("CoinGecko");
-    const page = `https://kolopot.example/c/${CIRCLE}/pay`;
-    // Our own page, never Phantom's browse link (a dead end in Telegram Desktop).
-    expect(t.sent[0]?.buttons).toEqual([`Pay my share -> ${page}`]);
-    // …followed by the Solana Pay QR code as a photo.
+    expect(t.sent).toHaveLength(0); // no separate text message any more
     expect(t.photos).toHaveLength(1);
-    expect(t.photos[0]?.caption).toContain("Solana Pay");
+    const p = t.photos[0]!;
+    expect(p.chatId).toBe(GROUP);
+    expect(p.photo).toBeInstanceOf(InputFile); // the QR code, generated here
+    expect(p.caption).toContain("Your share: 10.00 USDC (≈ ₦13,555.20)");
+    expect(p.caption).toContain("rate as of");
+    expect(p.caption).toContain('<a href="https://www.coingecko.com">CoinGecko</a>');
+    expect(p.caption).toContain("Or copy this Solana Pay link into a wallet that supports it:");
+    expect(p.caption).toContain(`<code>solana:https://kolopot.example/api/pay/${CIRCLE}</code>`);
+    expect(M.visibleLength(p.caption)).toBeLessThanOrEqual(M.CAPTION_LIMIT);
+    const page = `https://kolopot.example/c/${CIRCLE}/pay`;
+    expect(p.buttons).toEqual([`Pay my share -> ${page}`, `Open in Phantom -> ${phantomBrowseLink(page)}`]);
+  });
+
+  it("still sends the words and buttons if the photo fails", async () => {
+    const t = setup({ wallets: { [ADA]: W.chi }, photoFails: true });
+    await t.send("/pay");
+    expect(t.sent).toHaveLength(1);
+    expect(t.sent[0]?.text).toContain("Your share: 10.00 USDC");
+    expect(t.sent[0]?.buttons[0]).toBe(`Pay my share -> https://kolopot.example/c/${CIRCLE}/pay`);
+  });
+
+  it("on localhost sends text with the links and no QR", async () => {
+    const t = setup({ wallets: { [ADA]: W.chi }, webUrl: "http://localhost:3000" });
+    await t.send("/pay");
+    expect(t.photos).toHaveLength(0);
+    expect(t.sent[0]?.text).toContain("👉 Pay my share: http://localhost:3000/c/");
   });
 
   it("tells a member who already paid", async () => {
@@ -334,8 +357,8 @@ describe("/pay", () => {
   it("works in DM by finding the user's circles", async () => {
     const t = setup({ wallets: { [ADA]: W.chi } });
     await t.send("/pay", "private");
-    expect(t.sent[0]?.chatId).toBe(ADA);
-    expect(t.sent[0]?.buttons).toEqual([`Pay my share -> https://kolopot.example/c/${CIRCLE}/pay`]);
+    expect(t.photos[0]?.chatId).toBe(ADA);
+    expect(t.photos[0]?.buttons[0]).toBe(`Pay my share -> https://kolopot.example/c/${CIRCLE}/pay`);
   });
 
   it("says when the user isn't a member", async () => {
@@ -444,7 +467,8 @@ describe("/devdetach", () => {
 });
 
 describe("buttons", () => {
-  it("never send people to Phantom's browse link (a dead end in Telegram Desktop)", async () => {
+  it("Phantom's browse link only ever appears as \"Open in Phantom\", after our own pay page", async () => {
+    // On a computer the browse link only reaches Phantom's website, so it's never the only or first way.
     const runs: Array<[Setup, string, "group" | "private"]> = [
       [{}, "/start", "private"],
       [{ wallets: { [ADA]: W.ada } }, "/start", "private"],
@@ -461,9 +485,15 @@ describe("buttons", () => {
     for (const [s, text, chat] of runs) {
       const t = setup(s);
       await t.send(text, chat);
-      for (const m of t.sent) {
+      for (const m of [...t.sent, ...t.photos]) {
         buttons += m.buttons.length;
-        for (const b of m.buttons) expect(b).not.toMatch(/phantom\.(com|app)\/ul\/browse/);
+        m.buttons.forEach((b, i) => {
+          if (!/phantom\.(com|app)\/ul\/browse/.test(b)) return;
+          expect(b).toMatch(/^Open in Phantom -> /);
+          expect(i).toBeGreaterThan(0);
+          expect(m.buttons[0]).toMatch(/^Pay my share -> https:\/\/kolopot\.example\/c\/.+\/pay$/);
+          expect(b).toContain(encodeURIComponent(`https://kolopot.example/c/${CIRCLE}/pay`));
+        });
       }
     }
     expect(buttons).toBeGreaterThan(5);

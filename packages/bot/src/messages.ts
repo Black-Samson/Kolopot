@@ -11,6 +11,7 @@ import {
   usdcToNgn,
   type CircleView,
 } from "@kolopot/core";
+import { phantomBrowseLink } from "./phantom";
 
 export interface Button {
   text: string;
@@ -18,18 +19,64 @@ export interface Button {
 }
 
 /**
- * One pay button that opens our own pay page. Telegram can't tell us the device, and Phantom's
- * browse link is a dead end on a computer ("Download Phantom"). The page itself picks the right
- * way: the browser extension on a computer, "Open in Phantom" / Solflare / Solana Pay on a phone.
+ * Pay buttons, under the QR photo. "Pay my share" opens our own pay page, which picks the right
+ * way for the device (wallet extension on a computer; Phantom / Solflare / Solana Pay on a phone).
+ * "Open in Phantom" is Phantom's browse link to that same page: one tap into the wallet on a
+ * phone. Telegram can't tell us the device, and on a computer that link only reaches Phantom's
+ * website, so the caption says it's for phones and "Pay my share" always comes first.
  */
-const payButtons = (payUrl: string): Button[] => [{ text: "Pay my share", url: payUrl }];
+export const payButtons = (payUrl: string): Button[] => [
+  { text: "Pay my share", url: payUrl },
+  { text: "Open in Phantom", url: phantomBrowseLink(payUrl) },
+];
 
 export interface Message {
-  /** Telegram HTML. */
+  /** Telegram HTML. With `qr`, this is the photo's caption (keep it within CAPTION_LIMIT). */
   text: string;
   buttons: Button[];
-  /** Sent as a QR code image right after the text (only when the web URL is public). */
-  qr?: { data: string; caption: string };
+  /** Solana Pay link. When set (and the web URL is public), the message is sent as ONE photo:
+   *  this link as a QR code, `text` as its caption, `buttons` under it. */
+  qr?: string;
+}
+
+/** Telegram's limit for a photo caption: 1024 characters of visible text (tags don't count). */
+export const CAPTION_LIMIT = 1024;
+
+/** Length as Telegram counts it after parsing HTML: tags removed, entities as one character,
+ *  in UTF-16 code units (what JavaScript's .length counts). */
+export function visibleLength(html: string): number {
+  return html
+    .replace(/<[^>]*>/g, "")
+    .replace(/&(amp|lt|gt|quot);/g, "_").length;
+}
+
+/** The Solana Pay link as tap-to-copy text (Telegram copies <code> on tap). */
+const solanaPayLines = (solanaPayUrl: string) =>
+  `Or copy this Solana Pay link into a wallet that supports it:\n<code>${esc(solanaPayUrl)}</code>`;
+
+/** A pay message in the QR-photo layout. `body` is everything above the pay instructions. */
+function payMessage(body: string, input: { payUrl: string; solanaPayUrl: string; rate: NgnRate; testToken: boolean }): Message {
+  return {
+    text:
+      body +
+      "\n\nTap <b>Pay my share</b>, or scan the QR with your phone. On a phone, <b>Open in Phantom</b> goes straight to the wallet." +
+      `\n${solanaPayLines(input.solanaPayUrl)}` +
+      (input.testToken ? TEST_TOKEN_NOTE : "") +
+      rateFooter(input.rate),
+    buttons: payButtons(input.payUrl),
+    qr: input.solanaPayUrl,
+  };
+}
+
+/** "@a, @b and 3 more": as many names as fit, so a caption stays within Telegram's limit. */
+function fitWaiting(build: (waiting: string) => Message, wallets: string[], names: Map<string, string>): Message {
+  for (let shown = wallets.length; shown > 0; shown--) {
+    const list = wallets.slice(0, shown).map((w) => who(w, names)).join(", ");
+    const rest = wallets.length - shown;
+    const m = build(rest ? `${list} and ${rest} more` : list);
+    if (visibleLength(m.text) <= CAPTION_LIMIT) return m;
+  }
+  return build(`${wallets.length} members`);
 }
 
 /** ₦ per USDC from CoinGecko, or null when it couldn't be fetched (we then say so). */
@@ -250,23 +297,10 @@ export function payPrompt(input: {
   testToken: boolean;
 }): Message {
   const c = input.circle;
-  return {
-    text:
-      [
-        `Pay round ${c.currentRound + 1} of ${c.totalRounds} for ${circleName(input.name)}`,
-        `Your share: ${money(c.contributionAmount, input.rate)}`,
-        "",
-        "Tap <b>Pay my share</b>. On a phone, the page opens it in Phantom for you; on a computer, it uses your wallet extension.",
-        "<b>Telegram on a computer?</b> Scan the QR code below with your phone's camera or Phantom's scanner.",
-      ].join("\n") +
-      (input.testToken ? TEST_TOKEN_NOTE : "") +
-      rateFooter(input.rate),
-    buttons: payButtons(input.payUrl),
-    qr: {
-      data: input.solanaPayUrl,
-      caption: `Solana Pay: scan to pay your share of ${circleName(input.name)}. The group is told when it lands.`,
-    },
-  };
+  return payMessage(
+    `💸 Pay round ${c.currentRound + 1} of ${c.totalRounds} for ${circleName(input.name)}\nYour share: ${money(c.contributionAmount, input.rate)}`,
+    input,
+  );
 }
 
 export function alreadyPaid(input: { name: string | null; circle: CircleView; names: Map<string, string> }): Message {
@@ -424,13 +458,18 @@ export function reminderNotice(input: {
   names: Map<string, string>;
   rate: NgnRate;
   payUrl: string;
+  solanaPayUrl: string;
+  testToken: boolean;
 }): Message {
   const c = input.circle;
-  const waiting = c.waitingOn.map((x) => who(x, input.names)).join(", ");
-  return msg(
-    `⏰ Reminder: round ${c.currentRound + 1} of ${circleName(input.name)} is still waiting on ${waiting}.\nEach share is ${money(c.contributionAmount, input.rate)}. The pot goes out once everyone has paid.` +
-      rateFooter(input.rate),
-    payButtons(input.payUrl),
+  return fitWaiting(
+    (waiting) =>
+      payMessage(
+        `⏰ Reminder: round ${c.currentRound + 1} of ${circleName(input.name)} is still waiting on ${waiting}.\nEach share is ${money(c.contributionAmount, input.rate)}. The pot goes out once everyone has paid.`,
+        input,
+      ),
+    c.waitingOn,
+    input.names,
   );
 }
 
@@ -458,6 +497,8 @@ export function memberJoinedNotice(input: {
   names: Map<string, string>;
   rate: NgnRate;
   payUrl: string;
+  solanaPayUrl: string;
+  testToken: boolean;
 }): Message {
   const c = input.circle;
   const head = `🪑 ${who(input.member, input.names)} took seat ${input.slot + 1} of ${c.maxMembers} in ${circleName(input.name)}.`;
@@ -465,10 +506,9 @@ export function memberJoinedNotice(input: {
     return msg(`${head}\n${c.seatsLeft} ${c.seatsLeft === 1 ? "seat" : "seats"} left. Send /join to take one.`);
   }
   const first = c.nextRecipient ? who(c.nextRecipient, input.names) : "the first member";
-  return msg(
-    `${head}\n\n🚀 The circle is full and round 1 of ${c.totalRounds} has started! Everyone pays ${money(c.contributionAmount, input.rate)}. The first pot goes to ${first}.\nUse /pay to pay your share.` +
-      rateFooter(input.rate),
-    payButtons(input.payUrl),
+  return payMessage(
+    `${head}\n\n🚀 The circle is full and round 1 of ${c.totalRounds} has started! Everyone pays ${money(c.contributionAmount, input.rate)}. The first pot goes to ${first}.`,
+    input,
   );
 }
 

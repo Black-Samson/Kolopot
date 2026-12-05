@@ -40,7 +40,10 @@ describe("notifier", () => {
     const full = setup(activeCircle({ currentRound: 0, nextRecipient: W.ada }));
     await full.notifier.notifyMemberJoined({ circle: CIRCLE, member: W.chi, slot: 2 });
     expect(full.sent[0]?.message.text).toContain("round 1 of 3 has started");
-    expect(full.sent[0]?.message.buttons).toEqual([{ text: "Pay my share", url: `https://k.example/c/${CIRCLE}/pay` }]);
+    expect(full.sent[0]?.message.buttons.map((b) => b.text)).toEqual(["Pay my share", "Open in Phantom"]);
+    expect(full.sent[0]?.message.buttons[0]?.url).toBe(`https://k.example/c/${CIRCLE}/pay`);
+    // Sent as the QR photo with this text as its caption.
+    expect(full.sent[0]?.message.qr).toBe(`solana:https://k.example/api/pay/${CIRCLE}`);
   });
 
   it("posts a contribution to the circle's group", async () => {
@@ -66,6 +69,12 @@ describe("notifier", () => {
     expect(t.sent[0]?.message.text).toContain("Round 2 is done");
   });
 
+  it("marks test circles in the pay caption", async () => {
+    const t = setup(activeCircle({ mint: "TestMint1111111111111111111111111111111111" }));
+    await t.notifier.notifyReminder({ circle: CIRCLE });
+    expect(t.sent[0]?.message.text).toContain("Test circle");
+  });
+
   it("skips reminders when nobody is missing, and circles with no group", async () => {
     const none = setup(activeCircle({ waitingOn: [], roundComplete: true }));
     await none.notifier.notifyReminder({ circle: CIRCLE });
@@ -78,5 +87,7 @@ describe("notifier", () => {
     const due = setup(activeCircle());
     await due.notifier.notifyReminder({ circle: CIRCLE });
     expect(due.sent[0]?.message.text).toContain("still waiting on @chi");
+    expect(due.sent[0]?.message.qr).toBe(`solana:https://k.example/api/pay/${CIRCLE}`);
+    expect(due.sent[0]?.message.text).toContain(`<code>solana:https://k.example/api/pay/${CIRCLE}</code>`);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as M from "./messages";
 import { activeCircle, RATE, TEN_USDC, W } from "./test/fixtures";
+import { phantomBrowseLink } from "./phantom";
 import { telegramHtmlProblems } from "./test/telegram-html";
 
 const names = new Map([[W.ada, "ada_o"], [W.chi, "chi<b>"]]);
@@ -140,10 +141,15 @@ describe("notifications", () => {
     expect(t).toContain("That was the last round");
   });
 
-  it("reminder lists everyone still unpaid with a pay button", () => {
-    const m = M.reminderNotice({ name: null, circle: activeCircle(), names, rate: RATE, payUrl: "https://k.example/p" });
+  it("reminder lists everyone still unpaid, in the QR-photo pay layout", () => {
+    const m = M.reminderNotice({ name: null, circle: activeCircle(), names, rate: RATE, payUrl: "https://k.example/p", solanaPayUrl: "solana:https://k.example/api/pay/x", testToken: false });
     expect(m.text).toContain("round 2 of your circle is still waiting on @chi&lt;b&gt;");
-    expect(m.buttons).toEqual([{ text: "Pay my share", url: "https://k.example/p" }]);
+    expect(m.qr).toBe("solana:https://k.example/api/pay/x");
+    expect(m.text).toContain(`<code>${"solana:https://k.example/api/pay/x"}</code>`);
+    expect(m.buttons).toEqual([
+      { text: "Pay my share", url: "https://k.example/p" },
+      { text: "Open in Phantom", url: phantomBrowseLink("https://k.example/p") },
+    ]);
   });
 });
 
@@ -168,9 +174,9 @@ describe("every message is valid Telegram HTML", () => {
     ["contributionNotice", M.contributionNotice({ name: nasty, circle: c, payer: W.chi, names })],
     ["roundCompleteNotice", M.roundCompleteNotice({ name: nasty, circle: c, names, rate: RATE, releaseUrl: url })],
     ["payoutNotice", M.payoutNotice({ name: nasty, circle: c, paidRound: 0, recipient: W.chi, amount: 30_000_000n, names, rate: RATE, dashboardUrl: url })],
-    ["reminderNotice", M.reminderNotice({ name: nasty, circle: c, names, rate: RATE, payUrl: url })],
+    ["reminderNotice", M.reminderNotice({ name: nasty, circle: c, names, rate: RATE, payUrl: url, solanaPayUrl: "solana:https://k.example/api/pay/x", testToken: true })],
     ["circleCreatedNotice", M.circleCreatedNotice({ name: nasty, circle: c, rate: RATE, testToken: true })],
-    ["memberJoinedNotice", M.memberJoinedNotice({ name: nasty, circle: c, member: W.chi, slot: 2, names, rate: RATE, payUrl: url })],
+    ["memberJoinedNotice", M.memberJoinedNotice({ name: nasty, circle: c, member: W.chi, slot: 2, names, rate: RATE, payUrl: url, solanaPayUrl: "solana:https://k.example/api/pay/x", testToken: true })],
     ["faucetDone", M.faucetDone({ amount: 100_000_000n, solTopUpLamports: 50_000_000, wallet: W.ada, explorerUrl: url })],
     ["faucetRefused", M.faucetRefused(nasty, new Date())],
     ["DEVATTACH_USAGE", M.DEVATTACH_USAGE],
@@ -188,5 +194,64 @@ describe("every message is valid Telegram HTML", () => {
     expect(telegramHtmlProblems("<b>open")).not.toEqual([]);
     expect(telegramHtmlProblems("<div>x</div>")).not.toEqual([]);
     expect(telegramHtmlProblems('<code>ok</code> <a href="https://x">y</a> &amp;')).toEqual([]);
+  });
+});
+
+describe("pay messages fit in one photo caption (Telegram: 1024 characters)", () => {
+  // Worst case: a 20-member circle, 32-character name full of characters HTML must escape,
+  // 32-character usernames, the longest ₦ amounts, a test circle, a long production URL.
+  const name = "&".repeat(32);
+  const wallets = Array.from({ length: 20 }, (_, i) => `W${String(i).padStart(2, "0")}`.padEnd(44, "1"));
+  const names = new Map(wallets.map((w, i) => [w, `user_${i}_`.padEnd(32, "x")]));
+  const big = activeCircle({
+    maxMembers: 20,
+    totalRounds: 20,
+    currentRound: 18,
+    contributionAmount: 1_000_000_000_000n, // 1,000,000 USDC, the maximum
+    potSize: 20_000_000_000_000n,
+    members: wallets.map((wallet, slot) => ({ wallet, slot, paid: slot === 0, received: false, isNextRecipient: slot === 18 })),
+    waitingOn: wallets.slice(1),
+    nextRecipient: wallets[0]!,
+  });
+  const links = {
+    payUrl: "https://kolopot.vercel.app/c/G1JTiPLjcm3qCLLwKQVzaakiyaS43MAZGhxNJaGonZvt/pay",
+    solanaPayUrl: "solana:https://kolopot.vercel.app/api/pay/G1JTiPLjcm3qCLLwKQVzaakiyaS43MAZGhxNJaGonZvt",
+    rate: RATE,
+    testToken: true,
+  };
+  const cases: Array<[string, M.Message]> = [
+    ["payPrompt", M.payPrompt({ name, circle: big, ...links })],
+    ["reminderNotice", M.reminderNotice({ name, circle: big, names, ...links })],
+    ["memberJoinedNotice", M.memberJoinedNotice({ name, circle: big, member: wallets[19]!, slot: 19, names, ...links })],
+  ];
+  it.each(cases)("%s", (_n, m) => {
+    expect(M.visibleLength(m.text)).toBeLessThanOrEqual(M.CAPTION_LIMIT);
+    expect(telegramHtmlProblems(m.text)).toEqual([]);
+    // Everything the caption must carry.
+    expect(m.text).toContain("USDC (≈ ₦");
+    expect(m.text).toContain("rate as of");
+    expect(m.text).toContain('<a href="https://www.coingecko.com">CoinGecko</a>');
+    expect(m.text).toContain("Test circle");
+    expect(m.text).toContain(`<code>${links.solanaPayUrl}</code>`);
+    expect(m.qr).toBe(links.solanaPayUrl);
+    expect(m.buttons.map((b) => b.text)).toEqual(["Pay my share", "Open in Phantom"]);
+  });
+
+  it("a long waiting list is shortened to \"and N more\" instead of going over", () => {
+    const m = M.reminderNotice({ name, circle: big, names, ...links });
+    expect(m.text).toMatch(/and \d+ more\./);
+    expect(m.text).toContain("@user_1_");
+  });
+
+  it("a short waiting list is shown in full", () => {
+    const m = M.reminderNotice({ name: "Friends", circle: activeCircle(), names: new Map([[W.chi, "chi"]]), ...links });
+    expect(m.text).toContain("still waiting on @chi.");
+    expect(m.text).not.toContain("more.");
+  });
+
+  it("counts length the way Telegram does", () => {
+    expect(M.visibleLength('<b>a</b> &amp; <a href="https://x.example">CoinGecko</a>')).toBe("a & CoinGecko".length);
+    expect(M.visibleLength("₦")).toBe(1);
+    expect(M.visibleLength("💸")).toBe(2); // UTF-16, like Telegram
   });
 });

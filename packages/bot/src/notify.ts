@@ -38,6 +38,13 @@ export function createNotifier(core: BotCore, config: BotConfig, deps: { api?: A
     return { chatId: row.chatId, name: row.name, circle };
   }
 
+  /** Pay page, Solana Pay link and the test-token flag for the QR-photo pay layout. */
+  const payLinks = (c: CircleView) => ({
+    payUrl: links.pay(c.address),
+    solanaPayUrl: links.solanaPay(c.address),
+    testToken: c.mint !== core.usdcMint(),
+  });
+
   const names = (c: CircleView, extra: string[] = []) =>
     core.getUsernamesForWallets([...new Set([...c.members.map((m) => m.wallet), ...extra])]);
 
@@ -54,7 +61,7 @@ export function createNotifier(core: BotCore, config: BotConfig, deps: { api?: A
       const [n, rate] = await Promise.all([names(x.circle, [member]), core.getNgnRate()]);
       await sender.send(
         x.chatId,
-        M.memberJoinedNotice({ name: x.name, circle: x.circle, member, slot, names: n, rate, payUrl: links.pay(circle) }),
+        M.memberJoinedNotice({ name: x.name, circle: x.circle, member, slot, names: n, rate, ...payLinks(x.circle) }),
       );
     },
     async notifyContribution({ circle, wallet }) {
@@ -93,7 +100,7 @@ export function createNotifier(core: BotCore, config: BotConfig, deps: { api?: A
       const x = await load(circle);
       if (!x || x.circle.status !== "active" || x.circle.waitingOn.length === 0) return;
       const [n, rate] = await Promise.all([names(x.circle), core.getNgnRate()]);
-      await sender.send(x.chatId, M.reminderNotice({ name: x.name, circle: x.circle, names: n, rate, payUrl: links.pay(circle) }));
+      await sender.send(x.chatId, M.reminderNotice({ name: x.name, circle: x.circle, names: n, rate, ...payLinks(x.circle) }));
     },
   };
 }
