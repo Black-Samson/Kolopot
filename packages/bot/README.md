@@ -16,7 +16,7 @@ Telegram adapter (grammY). It never touches Solana or Supabase directly: `create
 | `/newcircle` | group | Needs a linked wallet; refused while the group's circle is still running. Replies with a **Create a circle** button to the guided form (`/create`, signed link with no preset settings). |
 | `/newcircle <name> <amount> <members> <weekly\|monthly>` | group | Shortcut: same checks, settings fixed in the signed link. |
 | `/join` | group | DMs the join link (or the link-wallet step first). If the bot can't DM yet, replies with a "Get my join link" button. |
-| `/pay` | group or private | **Pay with Phantom** (Phantom browse link to the pay page) + **Other ways to pay**, the share in USDC and ₦, then a Solana Pay QR image. Says if already paid / not a member / not started. In private chat it covers every circle you're in. |
+| `/pay` | group or private | **Pay my share** (opens the pay page, which picks Phantom, Solflare, the wallet extension or Solana Pay for the device), the share in USDC and ₦, then a Solana Pay QR image. Says if already paid / not a member / not started. In private chat it covers every circle you're in. |
 | `/status` | group | Round X of N, ✅/⏳ per member (@username if linked), whose turn, pot in USDC and ₦, dashboard link. |
 | `/card` | group | Sends the circle's status picture (`/api/og/status/<circle>`) with links to the dashboard and value card. Falls back to a link if Telegram can't fetch it (e.g. localhost). |
 | `/faucet` | anywhere | Devnet only: 100 test USDC (+ a little SOL if the wallet is empty) to your linked wallet, once per 24 h. |
