@@ -65,3 +65,9 @@ Claude Code appends to this file at the end of each session (see "End-of-session
 - `SOLANA_RPC_URL` = Helius devnet (server only, Sensitive on Vercel). `.env` had the Helius URL in `NEXT_PUBLIC_SOLANA_RPC_URL` and a mis-pasted line in `SOLANA_RPC_URL`: swapped back, and production's browser bundles were checked (public URL only, no key).
 - Checked on production: pay page as iPhone/Telegram (Phantom, Solflare, Solana Pay, in that order) and as desktop (extension prompt + QR), no JS errors; bot tests 120 pass, including a guard against the browse link.
 - Not yet checked by a human: the new button in Telegram Desktop and on iPhone.
+
+## 2026-12-05 — Prompt 10: design pass
+- Tokens in `globals.css` (warm trust-green palette, light + system dark mode), Lexend + Source Sans 3 with the latin-ext subset for ₦ (checked in the font files: ₦ is only in latin-ext). See DECISIONS.md.
+- Restyled, in order: `/c/[circle]/pay`, `/c/[circle]` (pot card, 4 quick-action tiles, latest 4 events + Show all, value-card link), `/c/[circle]/value`, `/link`, `/create`, `/c/[circle]/join`, a one-screen landing page at `/`, and the `/card` status picture. No logic changes; CoinGecko attribution kept on every page with a ₦ value.
+- Checked: typecheck + lint after every page; headless iPhone at 360 px, light and dark, no horizontal scroll, no JS errors, Lexend/Source Sans latin-ext files loaded. All of them then checked on production (kolopot.vercel.app), plus the new `/card` PNG. Note: a burst of ~80 check requests from this machine briefly tripped Vercel's Security Checkpoint (403 bot challenge); it cleared on its own. Space out automated checks.
+- Not yet checked by a human: every page on a real iPhone; the connected-wallet states (sticky "Pay 3.68 USDC" bar, paid tick, Take seat, Create) need a wallet, so headless checks only saw the "open in your wallet app" states.
