@@ -40,8 +40,7 @@ describe("notifier", () => {
     const full = setup(activeCircle({ currentRound: 0, nextRecipient: W.ada }));
     await full.notifier.notifyMemberJoined({ circle: CIRCLE, member: W.chi, slot: 2 });
     expect(full.sent[0]?.message.text).toContain("round 1 of 3 has started");
-    expect(full.sent[0]?.message.buttons[0]?.text).toBe("Pay with Phantom");
-    expect(full.sent[0]?.message.buttons[1]).toEqual({ text: "Other ways to pay", url: `https://k.example/c/${CIRCLE}/pay` });
+    expect(full.sent[0]?.message.buttons).toEqual([{ text: "Pay my share", url: `https://k.example/c/${CIRCLE}/pay` }]);
   });
 
   it("posts a contribution to the circle's group", async () => {

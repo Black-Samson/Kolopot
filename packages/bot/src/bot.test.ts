@@ -318,10 +318,8 @@ describe("/pay", () => {
     expect(t.sent[0]?.text).toContain("Your share: 10.00 USDC (≈ ₦13,555.20)");
     expect(t.sent[0]?.text).toContain("CoinGecko");
     const page = `https://kolopot.example/c/${CIRCLE}/pay`;
-    expect(t.sent[0]?.buttons).toEqual([
-      `Pay with Phantom -> https://phantom.com/ul/browse/${encodeURIComponent(page)}?ref=${encodeURIComponent("https://kolopot.example")}`,
-      `Other ways to pay -> ${page}`,
-    ]);
+    // Our own page, never Phantom's browse link (a dead end in Telegram Desktop).
+    expect(t.sent[0]?.buttons).toEqual([`Pay my share -> ${page}`]);
     // …followed by the Solana Pay QR code as a photo.
     expect(t.photos).toHaveLength(1);
     expect(t.photos[0]?.caption).toContain("Solana Pay");
@@ -337,7 +335,7 @@ describe("/pay", () => {
     const t = setup({ wallets: { [ADA]: W.chi } });
     await t.send("/pay", "private");
     expect(t.sent[0]?.chatId).toBe(ADA);
-    expect(t.sent[0]?.buttons[1]).toContain("/pay");
+    expect(t.sent[0]?.buttons).toEqual([`Pay my share -> https://kolopot.example/c/${CIRCLE}/pay`]);
   });
 
   it("says when the user isn't a member", async () => {
@@ -442,5 +440,32 @@ describe("/devdetach", () => {
     await t.send("/devdetach");
     expect(t.detached).toHaveLength(1);
     expect(t.sent[0]?.text).toContain("Detached <b>Friends</b>");
+  });
+});
+
+describe("buttons", () => {
+  it("never send people to Phantom's browse link (a dead end in Telegram Desktop)", async () => {
+    const runs: Array<[Setup, string, "group" | "private"]> = [
+      [{}, "/start", "private"],
+      [{ wallets: { [ADA]: W.ada } }, "/start", "private"],
+      [{}, "/start join_" + GROUP, "private"],
+      [{ wallets: { [ADA]: W.ada }, chatRow: null }, "/newcircle", "group"],
+      [{ wallets: { [ADA]: W.ada }, chatRow: null }, "/newcircle Friends 10 5 weekly", "group"],
+      [{ wallets: { [ADA]: W.chi } }, "/pay", "group"],
+      [{ wallets: { [ADA]: W.chi } }, "/pay", "private"],
+      [{}, "/status", "group"],
+      [{ photoFails: true }, "/card", "group"],
+      [{ dmBlocked: true }, "/join", "group"],
+    ];
+    let buttons = 0;
+    for (const [s, text, chat] of runs) {
+      const t = setup(s);
+      await t.send(text, chat);
+      for (const m of t.sent) {
+        buttons += m.buttons.length;
+        for (const b of m.buttons) expect(b).not.toMatch(/phantom\.(com|app)\/ul\/browse/);
+      }
+    }
+    expect(buttons).toBeGreaterThan(5);
   });
 });

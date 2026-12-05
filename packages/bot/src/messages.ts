@@ -3,7 +3,6 @@
 //
 // Tone: short, plain English, friendly. Say "pot", "round", "your turn", "link your wallet".
 // Avoid "transaction", "PDA", "sign", "on-chain" unless there's no plain way to say it.
-import { phantomBrowseLink } from "./phantom";
 import {
   COINGECKO_ATTRIBUTION,
   formatNgn,
@@ -18,11 +17,12 @@ export interface Button {
   url: string;
 }
 
-/** Pay buttons for group posts: Phantom first (opens the pay page inside Phantom), then the page itself. */
-const payButtons = (payUrl: string): Button[] => [
-  { text: "Pay with Phantom", url: phantomBrowseLink(payUrl) },
-  { text: "Other ways to pay", url: payUrl },
-];
+/**
+ * One pay button that opens our own pay page. Telegram can't tell us the device, and Phantom's
+ * browse link is a dead end on a computer ("Download Phantom"). The page itself picks the right
+ * way: the browser extension on a computer, "Open in Phantom" / Solflare / Solana Pay on a phone.
+ */
+const payButtons = (payUrl: string): Button[] => [{ text: "Pay my share", url: payUrl }];
 
 export interface Message {
   /** Telegram HTML. */
@@ -256,7 +256,7 @@ export function payPrompt(input: {
         `Pay round ${c.currentRound + 1} of ${c.totalRounds} for ${circleName(input.name)}`,
         `Your share: ${money(c.contributionAmount, input.rate)}`,
         "",
-        "<b>On your phone:</b> tap <b>Pay with Phantom</b>, then approve.",
+        "Tap <b>Pay my share</b>. On a phone, the page opens it in Phantom for you; on a computer, it uses your wallet extension.",
         "<b>Telegram on a computer?</b> Scan the QR code below with your phone's camera or Phantom's scanner.",
       ].join("\n") +
       (input.testToken ? TEST_TOKEN_NOTE : "") +
