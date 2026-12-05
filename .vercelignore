@@ -1,0 +1,16 @@
+# Deploys build from GitHub. If anyone runs `vercel deploy` from this folder, never upload these.
+.env
+.env.*
+!.env.example
+keypairs/
+*-keypair.json
+id.json
+*.pem
+target/
+.anchor/
+test-ledger/
+.surfpool/
+.dev/
+node_modules/
+.next/
+docs/ui-references/
