@@ -48,16 +48,15 @@ export function RateChart({ initial }: { initial: RateWindowJson }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div role="group" aria-label="Time window" className="flex gap-2">
+      <div role="group" aria-label="Time window" className="grid grid-cols-4 gap-1 rounded-xl bg-muted p-1">
         {WINDOWS.map((w) => (
           <Button
             key={w.key}
-            size="sm"
-            variant={active === w.key ? "default" : "outline"}
+            variant="ghost"
             aria-pressed={active === w.key}
             disabled={loading !== null}
             onClick={() => pick(w.key)}
-            className="flex-1"
+            className="h-10 rounded-lg text-muted-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground aria-pressed:shadow-sm aria-pressed:hover:bg-primary"
           >
             {loading === w.key ? "…" : w.label}
           </Button>
@@ -65,14 +64,14 @@ export function RateChart({ initial }: { initial: RateWindowJson }) {
       </div>
 
       {data.summary ? (
-        <div className="flex items-end justify-between text-sm">
+        <div className="flex items-end justify-between gap-3 text-sm">
           <div>
             <p className="text-xs text-muted-foreground">{dayFmt.format(new Date(`${data.summary.start.date}T00:00:00Z`))}</p>
-            <p className="font-semibold">{ngn.format(data.summary.start.ngn)}</p>
+            <p className="font-heading text-lg font-semibold tabular-nums">{ngn.format(data.summary.start.ngn)}</p>
           </div>
           <div className="text-right">
             <p className="text-xs text-muted-foreground">{dayFmt.format(new Date(`${data.summary.end.date}T00:00:00Z`))}</p>
-            <p className="font-semibold">{ngn.format(data.summary.end.ngn)}</p>
+            <p className="font-heading text-lg font-semibold tabular-nums">{ngn.format(data.summary.end.ngn)}</p>
           </div>
         </div>
       ) : null}
@@ -112,16 +111,16 @@ export function RateChart({ initial }: { initial: RateWindowJson }) {
               labelFormatter={(t) => dayFmt.format(new Date(Number(t)))}
               formatter={(v) => [ngn.format(Number(v)), "1 USDC"]}
             />
-            <Line type="monotone" dataKey="v" stroke="var(--color-primary)" strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line type="monotone" dataKey="v" stroke="var(--color-chart-1)" strokeWidth={2.5} dot={false} activeDot={{ r: 4 }} isAnimationActive={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>
 
-      <p className="text-sm">{data.summary?.sentence ?? "Not enough data in this window to describe it."}</p>
+      <p className="text-sm leading-relaxed">{data.summary?.sentence ?? "Not enough data in this window to describe it."}</p>
 
       <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer">Show the numbers</summary>
-        <table className="mt-2 w-full">
+        <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-primary">Show the numbers</summary>
+        <table className="mt-1 w-full tabular-nums">
           <thead>
             <tr>
               <th className="text-left font-medium">Day (UTC)</th>

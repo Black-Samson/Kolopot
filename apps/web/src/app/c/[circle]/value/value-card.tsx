@@ -17,7 +17,6 @@ import {
 } from "@kolopot/core";
 import { TestTokenNote } from "@/components/kolopot/members";
 import { Notice } from "@/components/kolopot/page-shell";
-import { Card, CardContent } from "@/components/ui/card";
 import { isTestToken, ngnRate } from "@/lib/server/circle-json";
 import { log } from "@/lib/server/telegram";
 import { parseKey, TxRefused } from "@/lib/server/tx";
@@ -63,36 +62,44 @@ export async function ValueCard({ params }: { params: Promise<{ circle: string }
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <a href={`/c/${address}`} className="flex items-center gap-1 text-sm text-muted-foreground">
-        <ArrowLeft className="size-4" /> {chat?.name ?? "Circle"} dashboard
+    <div className="flex flex-col gap-4">
+      <a
+        href={`/c/${address}`}
+        className="flex min-h-11 w-fit items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="size-4" aria-hidden /> {chat?.name ?? "Circle"} dashboard
       </a>
 
       <ContributionsCard value={value} rateMissing={!rate} historyMissing={!history} truncated={history?.truncated ?? false} />
 
-      <Card className="gap-0 py-0">
-        <CardContent className="flex flex-col gap-3 p-5">
-          <h2 className="font-semibold">₦ per USDC over time</h2>
-          {initial ? <RateChart initial={initial} /> : <p className="text-sm text-muted-foreground">The rate history is unavailable right now. Please try again later.</p>}
-        </CardContent>
-      </Card>
-
-      <div className="flex flex-col gap-1 text-xs text-muted-foreground">
-        {rate ? (
-          <p>
-            Official rate (CoinGecko): 1 USDC = {formatNgn(rate.ngnPerUsdc)}, {formatRateAsOf(new Date(rate.asOf))}.
-          </p>
+      <section className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-lg font-semibold">₦ per USDC over time</h2>
+          <p className="text-sm text-muted-foreground">Pick a window. The line is the real daily rate, up or down.</p>
+        </div>
+        {initial ? (
+          <RateChart initial={initial} />
         ) : (
-          <p>Today&apos;s rate is unavailable right now.</p>
+          <p className="text-sm text-muted-foreground">The rate history is unavailable right now. Please try again later.</p>
         )}
-        {p2p ? <P2pLine p2p={p2p} /> : null}
-        <p>
-          <a href={COINGECKO_ATTRIBUTION.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-            {COINGECKO_ATTRIBUTION.text}
-          </a>
-        </p>
-        {isTestToken(circle) ? <TestTokenNote /> : null}
-      </div>
+        <div className="flex flex-col gap-1.5 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
+          {rate ? (
+            <p className="tabular-nums">
+              Official rate (CoinGecko): 1 USDC = {formatNgn(rate.ngnPerUsdc)}, {formatRateAsOf(new Date(rate.asOf))}.
+            </p>
+          ) : (
+            <p>Today&apos;s rate is unavailable right now.</p>
+          )}
+          {p2p ? <P2pLine p2p={p2p} /> : null}
+          <p>
+            <a href={COINGECKO_ATTRIBUTION.url} target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-foreground">
+              {COINGECKO_ATTRIBUTION.text}
+            </a>
+          </p>
+        </div>
+      </section>
+
+      {isTestToken(circle) ? <TestTokenNote /> : null}
     </div>
   );
 }
@@ -109,43 +116,49 @@ function ContributionsCard({
   truncated: boolean;
 }) {
   return (
-    <Card className="gap-0 py-0">
-      <CardContent className="flex flex-col gap-3 p-5">
-        <h2 className="font-semibold">Paid into this circle</h2>
-        {value ? (
-          <>
-            <p className="text-3xl font-bold tracking-tight">{formatUsdcWithUnit(value.total)}</p>
-            {value.count > 0 ? (
-              <dl className="grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <dt className="text-xs text-muted-foreground">In ₦ when paid</dt>
-                  <dd className="font-semibold">{value.ngnWhenPaid === null ? "Unavailable" : formatNgn(value.ngnWhenPaid)}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">In ₦ at today&apos;s rate</dt>
-                  <dd className="font-semibold">{formatNgn(value.ngnToday)}</dd>
-                </div>
-              </dl>
-            ) : null}
-            <p className="text-sm">{value.sentence}</p>
-            {value.count > 0 ? (
-              <p className="text-xs text-muted-foreground">
-                {value.count} {value.count === 1 ? "payment" : "payments"}, read from Solana. ₦ when paid uses CoinGecko&apos;s daily rate for each payment&apos;s day.
-                {truncated ? " Only the most recent 1,000 transactions are counted." : ""}
-              </p>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {rateMissing
-              ? "The naira rate is unavailable right now, so we can't value the payments."
-              : historyMissing
-                ? "We couldn't read the payments from Solana right now."
-                : "We couldn't load the rate history right now."}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <section className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
+      <h2 className="text-sm font-semibold text-muted-foreground">Paid into this circle so far</h2>
+      {value ? (
+        <>
+          {/* ₦ big first (at today's rate, labelled), the exact USDC under it. */}
+          <div className="flex flex-col gap-1.5">
+            <p className="font-heading text-[2.5rem] font-bold leading-none tracking-tight tabular-nums">{formatNgn(value.ngnToday)}</p>
+            <p className="text-sm font-medium text-muted-foreground tabular-nums">
+              {formatUsdcWithUnit(value.total)} · valued at today&apos;s rate
+            </p>
+          </div>
+          {value.count > 0 ? (
+            <dl className="grid grid-cols-2 gap-2">
+              <div className="rounded-lg bg-muted p-3">
+                <dt className="text-xs text-muted-foreground">In ₦ when paid</dt>
+                <dd className="font-heading font-semibold tabular-nums">
+                  {value.ngnWhenPaid === null ? "Unavailable" : formatNgn(value.ngnWhenPaid)}
+                </dd>
+              </div>
+              <div className="rounded-lg bg-muted p-3">
+                <dt className="text-xs text-muted-foreground">In ₦ at today&apos;s rate</dt>
+                <dd className="font-heading font-semibold tabular-nums">{formatNgn(value.ngnToday)}</dd>
+              </div>
+            </dl>
+          ) : null}
+          <p className="text-sm leading-relaxed">{value.sentence}</p>
+          {value.count > 0 ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {value.count} {value.count === 1 ? "payment" : "payments"}, read from Solana. ₦ when paid uses CoinGecko&apos;s daily rate for each payment&apos;s day.
+              {truncated ? " Only the most recent 1,000 transactions are counted." : ""}
+            </p>
+          ) : null}
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {rateMissing
+            ? "The naira rate is unavailable right now, so we can't value the payments."
+            : historyMissing
+              ? "We couldn't read the payments from Solana right now."
+              : "We couldn't load the rate history right now."}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -160,8 +173,8 @@ function P2pLine({ p2p }: { p2p: P2pRate }) {
 
 export function ValueSkeleton() {
   return (
-    <div className="flex flex-col gap-5" aria-busy="true">
-      <div className="h-40 animate-pulse rounded-xl bg-muted" />
+    <div className="flex flex-col gap-4" aria-busy="true">
+      <div className="h-56 animate-pulse rounded-xl bg-muted" />
       <div className="h-72 animate-pulse rounded-xl bg-muted" />
     </div>
   );
