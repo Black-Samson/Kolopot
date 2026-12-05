@@ -1,0 +1,48 @@
+# Calls the Kolopot reminders endpoint every 6 hours (Vercel's free cron only runs daily).
+# Repository secrets: CRON_SECRET (same value as on Vercel) and REMINDERS_URL
+# (https://kolopot.vercel.app/api/cron/reminders).
+name: Reminders
+
+on:
+  schedule:
+    - cron: "17 */6 * * *" # 00:17, 06:17, 12:17, 18:17 UTC (off the hour: GitHub is busiest on the hour)
+  workflow_dispatch:
+    inputs:
+      test_circle:
+        description: "Optional: only this circle, without waiting for half the round (still once a day)"
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: reminders
+  cancel-in-progress: false
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the reminders endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          REMINDERS_URL: ${{ secrets.REMINDERS_URL }}
+          TEST_CIRCLE: ${{ inputs.test_circle }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CRON_SECRET" ] || [ -z "$REMINDERS_URL" ]; then
+            echo "Set the CRON_SECRET and REMINDERS_URL repository secrets." >&2
+            exit 1
+          fi
+          url="$REMINDERS_URL"
+          if [ -n "${TEST_CIRCLE:-}" ]; then
+            if ! [[ "$TEST_CIRCLE" =~ ^[1-9A-HJ-NP-Za-km-z]{32,44}$ ]]; then
+              echo "test_circle must be a circle address." >&2
+              exit 1
+            fi
+            url="$url?test_circle=$TEST_CIRCLE"
+          fi
+          curl --silent --show-error --fail-with-body --max-time 90 --retry 2 --retry-all-errors \
+            -H "Authorization: Bearer $CRON_SECRET" "$url"
+          echo
