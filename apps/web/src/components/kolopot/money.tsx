@@ -2,8 +2,16 @@ import { formatNgn, formatRateAsOf, formatUsdcWithUnit, usdcToNgn } from "@kolop
 import type { RateJson } from "@/lib/client/api";
 
 /** "10.00 USDC" with "≈ ₦13,555.20" under it, or a clear "₦ value unavailable". */
-export function Money({ base, rate, big = false }: { base: string; rate: RateJson | null; big?: boolean }) {
+export function Money({ base, rate, big = false, inline = false }: { base: string; rate: RateJson | null; big?: boolean; inline?: boolean }) {
   const amount = BigInt(base);
+  if (inline) {
+    return (
+      <span className="font-medium text-foreground">
+        {formatUsdcWithUnit(amount)}
+        {rate ? ` (≈ ${formatNgn(usdcToNgn(amount, rate.ngnPerUsdc))})` : ""}
+      </span>
+    );
+  }
   return (
     <span className="flex flex-col">
       <span className={big ? "text-3xl font-bold tracking-tight" : "font-semibold"}>{formatUsdcWithUnit(amount)}</span>

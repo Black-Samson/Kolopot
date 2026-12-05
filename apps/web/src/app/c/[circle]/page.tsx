@@ -1,15 +1,16 @@
 import { Suspense } from "react";
 import { PageShell } from "@/components/kolopot/page-shell";
-import { CircleOverview } from "./circle-overview";
+import { CircleDashboard, DashboardSkeleton } from "./dashboard";
 
 export const metadata = { title: "Circle · Kolopot" };
 
-// Minimal overview until the full dashboard (Prompt 9).
-export default function CirclePage() {
+// Public, read-only circle dashboard. Server-rendered from the chain (+ names and the ₦ rate);
+// no wallet needed. The params are request data, so everything streams inside Suspense.
+export default function CirclePage({ params }: PageProps<"/c/[circle]">) {
   return (
-    <PageShell title="Your circle">
-      <Suspense>
-        <CircleOverview />
+    <PageShell>
+      <Suspense fallback={<DashboardSkeleton />}>
+        <CircleDashboard params={params} />
       </Suspense>
     </PageShell>
   );

@@ -2,12 +2,12 @@ import type { ReactNode } from "react";
 import { SolanaProviders } from "./providers";
 
 /** Mobile-first single-column page with the wallet providers. Plain on purpose (design pass is Prompt 10). */
-export function PageShell({ title, children }: { title: string; children: ReactNode }) {
+export function PageShell({ title, children }: { title?: string; children: ReactNode }) {
   return (
     <SolanaProviders>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-5 px-5 py-8">
         <p className="text-sm font-semibold text-primary">Kolopot</p>
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        {title ? <h1 className="text-2xl font-bold tracking-tight">{title}</h1> : null}
         {children}
       </main>
     </SolanaProviders>

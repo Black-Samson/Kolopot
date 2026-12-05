@@ -39,5 +39,6 @@ function toCircleJson(c: CircleView, names: Map<string, string>) {
     nextRecipient: c.nextRecipient,
     potSize: c.potSize.toString(),
     periodSeconds: c.periodSeconds,
+    roundStartedAt: c.roundStartedAt?.toISOString() ?? null,
   };
 }

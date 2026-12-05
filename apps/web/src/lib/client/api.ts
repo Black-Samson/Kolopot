@@ -33,6 +33,8 @@ export interface CircleJson {
   nextRecipient: string | null;
   potSize: string;
   periodSeconds: number;
+  /** ISO time the current round started (null until the circle fills). */
+  roundStartedAt: string | null;
 }
 
 export interface CirclePayload {
