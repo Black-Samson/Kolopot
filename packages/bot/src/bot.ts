@@ -22,6 +22,7 @@ export const COMMANDS = [
   { command: "join", description: "Take a seat in this group's circle" },
   { command: "pay", description: "Pay your share for this round" },
   { command: "status", description: "Who has paid and whose turn it is" },
+  { command: "card", description: "A status picture to save and share" },
   { command: "faucet", description: "Get 100 test USDC (devnet only)" },
   { command: "help", description: "How Kolopot works" },
 ] as const;
@@ -249,6 +250,29 @@ export function createBot(core: BotCore, opts: CreateBotOptions): Bot {
       ctx,
       M.status({ name: row.name, circle, names, rate, dashboardUrl: links.dashboard(row.circle), testToken: testToken(circle) }),
     );
+  });
+
+  // ---------- /card ----------
+  c.command("card", async (ctx) => {
+    if (!isGroup(ctx)) return reply(ctx, M.GROUP_ONLY);
+    const found = await chatCircle(ctx);
+    if (!found) return;
+    const { row } = found;
+    const imageUrl = links.statusImage(row.circle, Date.now());
+    const dashboardUrl = links.dashboard(row.circle);
+    // Telegram downloads the picture itself, so it must be on a public URL (not localhost).
+    if (!canUseUrlButtons(config.webUrl)) return reply(ctx, M.cardAsLink({ name: row.name, imageUrl, dashboardUrl }));
+    try {
+      await ctx.api.sendPhoto(ctx.chat!.id, imageUrl, {
+        caption: M.cardCaption({ name: row.name, dashboardUrl, valueUrl: links.value(row.circle) }),
+        parse_mode: "HTML",
+      });
+    } catch (e) {
+      // e.g. Telegram timed out fetching it: still give the group the picture as a link.
+      if (!(e instanceof GrammyError)) throw e;
+      log(`/card sendPhoto failed: ${e.description}`);
+      await reply(ctx, M.cardAsLink({ name: row.name, imageUrl, dashboardUrl }));
+    }
   });
 
   // ---------- /faucet (devnet only) ----------

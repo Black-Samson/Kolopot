@@ -173,6 +173,9 @@ export function webLinks(webUrl: string, opts: WebLinkOptions = {}) {
       })}`;
     },
     dashboard: (circle: string) => `${base}/c/${circle}`,
+    value: (circle: string) => `${base}/c/${circle}/value`,
+    /** PNG status card. `v` makes each URL new, so Telegram fetches the current state. */
+    statusImage: (circle: string, v: number) => `${base}/api/og/status/${circle}?${q({ v: String(v) })}`,
     join: (circle: string) => `${base}/c/${circle}/join`,
     pay: (circle: string) => `${base}/c/${circle}/pay`,
   };

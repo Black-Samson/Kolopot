@@ -38,11 +38,12 @@ interface Setup {
   devTools?: boolean;
   faucet?: boolean;
   faucetResult?: FaucetResult;
+  photoFails?: boolean;
 }
 
 function setup(s: Setup = {}) {
   const sent: Array<{ chatId: number; text: string; buttons: string[]; parseMode: unknown }> = [];
-  const photos: Array<{ chatId: number; caption: string }> = [];
+  const photos: Array<{ chatId: number; caption: string; photo: unknown }> = [];
   const faucetCalls: string[] = [];
   const attached: unknown[] = [];
   const detached: unknown[] = [];
@@ -106,7 +107,8 @@ function setup(s: Setup = {}) {
     if (method === "sendPhoto") {
       const problems = telegramHtmlProblems(String(p.caption));
       if (problems.length) throw new Error(`Telegram would reject this caption (${problems.join("; ")})`);
-      photos.push({ chatId: Number(p.chat_id), caption: String(p.caption) });
+      if (s.photoFails) return { ok: false, error_code: 400, description: "Bad Request: failed to get HTTP URL content" } as never;
+      photos.push({ chatId: Number(p.chat_id), caption: String(p.caption), photo: p.photo });
       return { ok: true, result: { message_id: 1000 + photos.length, date: 0, chat: { id: Number(p.chat_id), type: "private" } } } as never;
     }
     if (method === "getChatMember") {
@@ -149,6 +151,40 @@ describe("/start", () => {
     await t.send("/start", "private");
     expect(t.sent[0]?.buttons).toEqual([]);
     expect(t.sent[0]?.text).toContain("👉 Link your wallet: http://localhost:3000/link?nonce=NONCE123");
+  });
+});
+
+describe("/card", () => {
+  it("sends the status picture from a fresh URL with links and attribution", async () => {
+    const t = setup();
+    await t.send("/card");
+    expect(t.sent).toHaveLength(0);
+    expect(t.photos).toHaveLength(1);
+    expect(t.photos[0]?.chatId).toBe(GROUP);
+    expect(String(t.photos[0]?.photo)).toMatch(new RegExp(`^https://kolopot\\.example/api/og/status/${CIRCLE}\\?v=\\d+$`));
+    expect(t.photos[0]?.caption).toContain("<b>Friends</b> right now");
+    expect(t.photos[0]?.caption).toContain(`href="https://kolopot.example/c/${CIRCLE}/value"`);
+    expect(t.photos[0]?.caption).toContain('<a href="https://www.coingecko.com');
+  });
+
+  it("falls back to a link when Telegram can't fetch the picture, or on localhost", async () => {
+    const t = setup({ photoFails: true });
+    await t.send("/card");
+    expect(t.sent[0]?.buttons[0]).toMatch(/^Open the picture -> https:\/\/kolopot\.example\/api\/og\/status\//);
+    expect(t.logs.join("\n")).toContain("/card sendPhoto failed");
+    const local = setup({ webUrl: "http://localhost:3000" });
+    await local.send("/card");
+    expect(local.photos).toHaveLength(0);
+    expect(local.sent[0]?.text).toContain("👉 Open the picture: http://localhost:3000/api/og/status/");
+  });
+
+  it("only works in a group with a circle", async () => {
+    const t = setup();
+    await t.send("/card", "private");
+    expect(t.sent[0]?.text).toContain("in your group chat");
+    const none = setup({ chatRow: null });
+    await none.send("/card");
+    expect(none.sent[0]?.text).toContain("doesn't have a circle yet");
   });
 });
 

@@ -94,6 +94,7 @@ export const HELP = msg(
     "/join: take a seat in this group's circle",
     "/pay: pay your share for this round",
     "/status: who has paid and whose turn it is",
+    "/card: a picture of the circle's status to save and share",
     "/faucet: get 100 test USDC for trying Kolopot (devnet only)",
     "/help: this message",
   ].join("\n"),
@@ -341,6 +342,25 @@ export function status(input: {
   }
 
   return msg(lines.join("\n") + (input.testToken ? TEST_TOKEN_NOTE : "") + rateFooter(input.rate), [
+    { text: "Open the dashboard", url: input.dashboardUrl },
+  ]);
+}
+
+// ---------- /card ----------
+
+/** Caption under the status picture. */
+export function cardCaption(input: { name: string | null; dashboardUrl: string; valueUrl: string }): string {
+  return (
+    `${circleName(input.name)} right now. Save the picture to share it anywhere, e.g. in WhatsApp.\n` +
+    `<a href="${esc(input.dashboardUrl)}">Live dashboard</a> · <a href="${esc(input.valueUrl)}">Pot in dollars and naira</a>\n` +
+    `<i>${esc(COINGECKO_ATTRIBUTION.text.replace(/CoinGecko$/, ""))}<a href="${COINGECKO_ATTRIBUTION.url}">CoinGecko</a></i>`
+  );
+}
+
+/** When the picture can't be sent (local dev, or Telegram couldn't fetch it). */
+export function cardAsLink(input: { name: string | null; imageUrl: string; dashboardUrl: string }): Message {
+  return msg(`Here's the status picture for ${circleName(input.name)}. Open it, then save it to share anywhere.`, [
+    { text: "Open the picture", url: input.imageUrl },
     { text: "Open the dashboard", url: input.dashboardUrl },
   ]);
 }
