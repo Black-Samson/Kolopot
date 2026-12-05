@@ -1,5 +1,6 @@
 import { HandCoins, Send, ShieldCheck, Users, Wallet, type LucideIcon } from "lucide-react";
 import { COINGECKO_ATTRIBUTION } from "@kolopot/core";
+import { Faq } from "@/components/kolopot/faq";
 import { Brand } from "@/components/kolopot/page-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { botUsername } from "@/lib/server/web-url";
@@ -10,7 +11,7 @@ const STEPS: { Icon: LucideIcon; title: string; text: string }[] = [
   { Icon: HandCoins, title: "The pot goes to this round's member", text: "In the order people joined. Then the next round starts." },
 ];
 
-/** One-screen landing page: the problem, how it works in 3 steps, and the way in (the bot). */
+/** Landing page: the problem, how it works in 3 steps, the FAQ, and the way in (the bot). */
 export default function Home() {
   const bot = botUsername();
   return (
@@ -46,6 +47,8 @@ export default function Home() {
           ))}
         </ol>
       </section>
+
+      <Faq />
 
       <div className="mt-auto flex flex-col gap-3">
         {bot ? (
