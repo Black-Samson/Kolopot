@@ -138,19 +138,23 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
             </Button>
           ) : null}
         </div>
-      ) : mobile && installed.length === 0 && !publicKey && solanaPayUrl ? (
-        // Phone, outside a wallet app (Telegram's browser, Safari): Solana Pay first. The wallet
-        // app opens with the transaction ready; no connect step. Fallback: reopen this page
-        // inside Phantom, where the normal button works.
+      ) : mobile && installed.length === 0 && !publicKey ? (
+        // Phone, outside a wallet app (Telegram's browser, Safari): reopen this page inside the
+        // wallet app first (Phantom's browse link works on phones), where "Pay my share" works.
+        // Solana Pay is the alternative: the wallet opens with the payment ready.
         <div className="flex flex-col gap-3">
-          <a href={solanaPayUrl.toString()} className={buttonVariants({ size: "lg" })}>
-            <Smartphone /> Pay with Phantom
-          </a>
-          <p className="text-sm text-muted-foreground">
-            Opens your wallet app with the payment ready to approve. No need to connect first. This page and the group
-            update by themselves when it lands.
-          </p>
-          <WalletPanel primary={false} mobileIntro="Nothing happened? Open this page inside your wallet app instead:" />
+          <WalletPanel mobileIntro="To pay, open this page in your wallet app:" />
+          {solanaPayUrl ? (
+            <>
+              <a href={solanaPayUrl.toString()} className={buttonVariants({ size: "lg", variant: "outline" })}>
+                <Smartphone /> Pay with Solana Pay
+              </a>
+              <p className="text-sm text-muted-foreground">
+                Solana Pay opens your wallet app with the payment ready to approve. This page and the group update by
+                themselves when it lands.
+              </p>
+            </>
+          ) : null}
         </div>
       ) : (
         <div className="flex flex-col gap-3">
