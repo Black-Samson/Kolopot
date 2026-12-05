@@ -1,55 +1,58 @@
-import { CheckCircle2, Clock } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { CheckCircle2, Clock, Gift } from "lucide-react";
+import { Avatar } from "@/components/kolopot/members";
 import { Badge } from "@/components/ui/badge";
-import { shortWallet, type CircleJson, type MemberJson } from "@/lib/client/api";
+import { shortWallet, type CircleJson } from "@/lib/client/api";
 
-/** Members in payout order with this round's paid / waiting state. */
+/** Members in payout order with this round's paid / waiting state. Icon + word, never colour alone. */
 export function DashboardMembers({ circle }: { circle: CircleJson }) {
   if (circle.members.length === 0) {
     return <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">No one has joined yet.</p>;
   }
   const emptySeats = circle.status === "open" ? circle.seatsLeft : 0;
   return (
-    <ol className="flex flex-col divide-y rounded-xl border bg-card">
+    <ol className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
       {circle.members.map((m) => (
-        <li key={m.wallet} className="flex items-center gap-3 px-4 py-3">
-          <Avatar className="size-9">
-            <AvatarFallback className="text-xs font-semibold">{initials(m)}</AvatarFallback>
-          </Avatar>
+        <li key={m.wallet} className="flex min-h-16 items-center gap-3 px-4 py-3">
+          <Avatar username={m.username} wallet={m.wallet} highlight={m.isNextRecipient} />
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-sm font-medium">
-              {m.username ? `@${m.username}` : <code className="font-mono">{shortWallet(m.wallet)}</code>}
+            <span className="truncate font-semibold">
+              {m.username ? `@${m.username}` : <code className="font-mono text-sm">{shortWallet(m.wallet)}</code>}
             </span>
-            <span className="text-xs text-muted-foreground">Turn {m.slot + 1}</span>
+            <span className="text-xs text-muted-foreground">
+              Turn {m.slot + 1}
+              {m.isNextRecipient ? " · gets this pot" : m.received ? " · received their pot" : ""}
+            </span>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-1">
-            {m.isNextRecipient ? <Badge variant="accent">Next</Badge> : null}
-            {m.received ? <Badge variant="secondary">Received ✔</Badge> : null}
+            {m.isNextRecipient && circle.status !== "active" ? (
+              <Badge variant="accent">
+                <Gift aria-hidden /> Next
+              </Badge>
+            ) : null}
             {circle.status === "active" ? (
               m.paid ? (
                 <Badge variant="success">
-                  <CheckCircle2 /> Paid
+                  <CheckCircle2 aria-hidden /> Paid
                 </Badge>
               ) : (
-                <Badge variant="outline" className="text-muted-foreground">
-                  <Clock /> Waiting
+                <Badge variant="secondary">
+                  <Clock aria-hidden /> Waiting
                 </Badge>
               )
+            ) : m.received ? (
+              <Badge variant="secondary">
+                <CheckCircle2 aria-hidden /> Received
+              </Badge>
             ) : null}
           </div>
         </li>
       ))}
       {Array.from({ length: emptySeats }, (_, i) => (
-        <li key={`empty-${i}`} className="flex items-center gap-3 px-4 py-3 text-sm text-muted-foreground">
-          <span className="size-9 rounded-full border border-dashed" />
+        <li key={`empty-${i}`} className="flex min-h-16 items-center gap-3 px-4 py-3 text-sm text-muted-foreground">
+          <span className="size-10 shrink-0 rounded-full border-2 border-dashed" aria-hidden />
           Open seat (turn {circle.members.length + i + 1})
         </li>
       ))}
     </ol>
   );
-}
-
-function initials(m: MemberJson): string {
-  if (m.username) return m.username.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase() || "?";
-  return m.wallet.slice(0, 2).toUpperCase();
 }
