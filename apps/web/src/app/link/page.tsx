@@ -7,7 +7,7 @@ export const metadata = { title: "Link your wallet · Kolopot" };
 
 export default function LinkPage() {
   return (
-    <PageShell title="Link your wallet">
+    <PageShell title="Link your wallet" subtitle="One time only. Then you can join circles and pay from Telegram.">
       <Suspense>
         <LinkWallet botUsername={botUsername()} />
       </Suspense>
