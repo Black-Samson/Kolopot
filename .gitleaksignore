@@ -3,3 +3,5 @@
 # "signature", and the placeholder "sb_publishable_XYZ789". Neither is a real key.
 69c1aa8fd57a6b81ea97cde7b3024571e4f7250a:packages/core/src/config.test.ts:jwt:10
 69c1aa8fd57a6b81ea97cde7b3024571e4f7250a:packages/core/src/config.test.ts:generic-api-key:57
+# Fake webhook secret in the guard's unit test ("test_secret_0123456789abcdef").
+4fd31589e022f5e9f9ee9cb8efce7f0703c9b279:packages/bot/scripts/webhook-lib.test.ts:generic-api-key:16
