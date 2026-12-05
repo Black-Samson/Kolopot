@@ -94,8 +94,9 @@ export function WalletPanel({
     return (
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">{mobileIntro}</p>
-        {walletBrowseLinks().map((l) => (
-          <a key={l.name} href={l.url} className={buttonVariants({ size: "lg", variant: primary ? "default" : "outline" })}>
+        {walletBrowseLinks().map((l, i) => (
+          // Phantom first and solid; Solflare as the alternative.
+          <a key={l.name} href={l.url} className={buttonVariants({ size: "lg", variant: primary && i === 0 ? "default" : "outline" })}>
             Open in {l.name} <ExternalLink />
           </a>
         ))}
