@@ -1,0 +1,5 @@
+# False positives reviewed on 2026-12-05 (gitleaks 8.30.1, full history):
+# fake test fixtures in config.test.ts — a hand-made JWT whose signature is the word
+# "signature", and the placeholder "sb_publishable_XYZ789". Neither is a real key.
+69c1aa8fd57a6b81ea97cde7b3024571e4f7250a:packages/core/src/config.test.ts:jwt:10
+69c1aa8fd57a6b81ea97cde7b3024571e4f7250a:packages/core/src/config.test.ts:generic-api-key:57
