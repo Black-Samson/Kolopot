@@ -58,7 +58,7 @@ Caching: an in-memory layer in front of a Supabase `rate_cache` table, shared by
 Check it yourself: `pnpm --filter @kolopot/core check-coingecko` prints the live rate and the window numbers.
 
 ## How Solana is used
-An Anchor program (`programs/kolopot`) holds every circle's money. No person, including the admin, can move it except by the rules below. While Kolopot is on devnet the program is still upgradeable by its deployer (upgrade authority `GExo…j3ym`); locking that down is part of the road to mainnet.
+An Anchor program (`programs/kolopot`) holds every circle's money. No person, including the admin, can move it except by the rules below. While Kolopot is on devnet the program is still upgradeable by its deployer (upgrade authority `GExo…j3ym`).
 
 | Instruction | Who | What it does |
 |---|---|---|
