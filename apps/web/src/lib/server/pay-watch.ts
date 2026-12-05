@@ -11,8 +11,28 @@ import { log } from "./telegram";
 
 export const WATCH_SECONDS = 180;
 const EVERY_MS = 3_000;
+/** Most watchers one server instance runs at once. Each polls the RPC every 3 s, and anyone can
+ *  start one with a member's public address, so without a cap a flood of requests would burn
+ *  the RPC and function quotas. A payment missed here still shows: who paid is read from the chain. */
+export const MAX_WATCHERS = 20;
+const watching = new Set<string>();
 
 export async function watchReference(reference: PublicKey, seconds = WATCH_SECONDS): Promise<void> {
+  const key = reference.toBase58();
+  if (watching.has(key)) return; // the same reference is already being watched
+  if (watching.size >= MAX_WATCHERS) {
+    log(`pay watcher: ${MAX_WATCHERS} already running, not watching ${key}`);
+    return;
+  }
+  watching.add(key);
+  try {
+    await watch(reference, seconds);
+  } finally {
+    watching.delete(key);
+  }
+}
+
+async function watch(reference: PublicKey, seconds: number): Promise<void> {
   const connection = getConnection();
   const until = Date.now() + seconds * 1000;
   while (Date.now() < until) {
