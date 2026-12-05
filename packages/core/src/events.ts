@@ -72,12 +72,17 @@ export async function getTxEvents(signature: string, connection: Connection = ge
   const tx = await connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
   if (!tx || !tx.meta) return { ok: false, reason: "not_found" };
   if (tx.meta.err) return { ok: false, reason: "failed" };
+  return { ok: true, events: parseKolopotLogs(tx.meta.logMessages ?? [], connection) };
+}
+
+/** Decode our program's events from a transaction's log lines (follows the invoke stack). */
+export function parseKolopotLogs(logs: string[], connection: Connection = getConnection()): KolopotEvent[] {
   const program = getProgram(connection);
   const parser = new EventParser(program.programId, program.coder);
   const events: KolopotEvent[] = [];
-  for (const e of parser.parseLogs(tx.meta.logMessages ?? [])) {
+  for (const e of parser.parseLogs(logs)) {
     const ev = toKolopotEvent(e.name, e.data as Record<string, unknown>);
     if (ev) events.push(ev);
   }
-  return { ok: true, events };
+  return events;
 }

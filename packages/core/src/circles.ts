@@ -347,7 +347,15 @@ export async function buildPayoutTx(p: PayoutTxParams): Promise<BuiltTx & { reci
 
 /** Solana Explorer link for a transaction, on the configured cluster (devnet unless set otherwise). */
 export function explorerTxUrl(signature: string): string {
+  return `https://explorer.solana.com/tx/${encodeURIComponent(signature)}${explorerSuffix()}`;
+}
+
+/** Solana Explorer link for an account (e.g. the circle itself), on the configured cluster. */
+export function explorerAccountUrl(address: string): string {
+  return `https://explorer.solana.com/address/${encodeURIComponent(address)}${explorerSuffix()}`;
+}
+
+function explorerSuffix(): string {
   const cluster = getConfig().solana.cluster ?? "devnet";
-  const suffix = cluster === "mainnet-beta" ? "" : `?cluster=${cluster}`;
-  return `https://explorer.solana.com/tx/${encodeURIComponent(signature)}${suffix}`;
+  return cluster === "mainnet-beta" ? "" : `?cluster=${cluster}`;
 }

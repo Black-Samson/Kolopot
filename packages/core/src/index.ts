@@ -9,5 +9,6 @@ export * from "./rates";
 export * from "./linking";
 export * from "./chats";
 export * from "./events";
+export * from "./history";
 export * from "./txlog";
 export * from "./faucet";
