@@ -59,3 +59,9 @@ Claude Code appends to this file at the end of each session (see "End-of-session
 - Checked on production (kolopot.vercel.app): dashboard and value card render at phone size with no JS errors and match `/status` (round 1 of 2, nobody paid); history API numbers match `check-coingecko` exactly; status image returns a PNG; bot command menu now lists `/card`. Workflow run with `test_circle` → `reminded: 1` in "ajo"; normal run → `too_early`; repeat test → `already_reminded_today`. Tests: core 95, bot 119; web typecheck, lint, build pass.
 - Not yet checked by a human: the dashboard/value card/`/card` picture on a real phone, and the reminder message in the group.
 - Next step: Prompt 10 (design pass). Consider a dedicated devnet RPC (e.g. free Helius) in `SOLANA_RPC_URL`: the public one is slow for history.
+
+## 2026-12-05 — Pay button fix + Helius RPC
+- Telegram pay buttons now open our pay page (Phantom's browse link was a dead end in Telegram Desktop). The pay page on a phone without a wallet: Open in Phantom → Open in Solflare → Pay with Solana Pay; on a computer, the extension or the QR.
+- `SOLANA_RPC_URL` = Helius devnet (server only, Sensitive on Vercel). `.env` had the Helius URL in `NEXT_PUBLIC_SOLANA_RPC_URL` and a mis-pasted line in `SOLANA_RPC_URL`: swapped back, and production's browser bundles were checked (public URL only, no key).
+- Checked on production: pay page as iPhone/Telegram (Phantom, Solflare, Solana Pay, in that order) and as desktop (extension prompt + QR), no JS errors; bot tests 121 pass, including a guard against the browse link.
+- Not yet checked by a human: the new button in Telegram Desktop and on iPhone.
