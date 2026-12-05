@@ -8,6 +8,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // The status image reads its fonts from disk at request time; ship them with that function.
+  outputFileTracingIncludes: {
+    "/api/og/status/[circle]": ["./assets/fonts/*.ttf"],
+  },
   // Local testing from a phone / Telegram goes through a Cloudflare quick tunnel
   // (https://<random>.trycloudflare.com). Dev only: this setting has no effect in production.
   allowedDevOrigins: ["*.trycloudflare.com"],
