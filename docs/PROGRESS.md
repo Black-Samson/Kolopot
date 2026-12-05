@@ -63,5 +63,5 @@ Claude Code appends to this file at the end of each session (see "End-of-session
 ## 2026-12-05 — Pay button fix + Helius RPC
 - Telegram pay buttons now open our pay page (Phantom's browse link was a dead end in Telegram Desktop). The pay page on a phone without a wallet: Open in Phantom → Open in Solflare → Pay with Solana Pay; on a computer, the extension or the QR.
 - `SOLANA_RPC_URL` = Helius devnet (server only, Sensitive on Vercel). `.env` had the Helius URL in `NEXT_PUBLIC_SOLANA_RPC_URL` and a mis-pasted line in `SOLANA_RPC_URL`: swapped back, and production's browser bundles were checked (public URL only, no key).
-- Checked on production: pay page as iPhone/Telegram (Phantom, Solflare, Solana Pay, in that order) and as desktop (extension prompt + QR), no JS errors; bot tests 121 pass, including a guard against the browse link.
+- Checked on production: pay page as iPhone/Telegram (Phantom, Solflare, Solana Pay, in that order) and as desktop (extension prompt + QR), no JS errors; bot tests 120 pass, including a guard against the browse link.
 - Not yet checked by a human: the new button in Telegram Desktop and on iPhone.
