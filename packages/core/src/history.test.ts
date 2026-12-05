@@ -37,6 +37,7 @@ type Tx = (typeof TXS)[keyof typeof TXS];
 
 function fakeConnection(newestFirst: Tx[], opts: { failed?: string[] } = {}) {
   const conn = {
+    rpcEndpoint: "https://api.devnet.solana.com",
     getSignaturesForAddress: vi.fn(async () =>
       newestFirst.map((t) => ({ signature: t.sig, blockTime: t.time, err: opts.failed?.includes(t.sig) ? { x: 1 } : null })),
     ),

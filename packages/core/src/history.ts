@@ -85,8 +85,10 @@ function defaultStore(): TxEventStore | null {
 }
 
 const PAGE = 100;
-// Public devnet allows ~10 getTransaction calls per 10 s per IP (measured 5 Dec 2026).
-const CONCURRENCY = 2;
+// Public devnet allows ~10 getTransaction calls per 10 s per IP (measured 5 Dec 2026), so stay
+// gentle there. A dedicated RPC (e.g. Helius, ~10 requests/s on the free plan) can take more.
+const isPublicSolanaRpc = (endpoint: string) => /(^|\.)solana\.com$/.test(new URL(endpoint).hostname);
+const concurrencyFor = (endpoint: string) => (isPublicSolanaRpc(endpoint) ? 2 : 4);
 
 export interface DecodedTx {
   failed: boolean;
@@ -182,7 +184,7 @@ export async function getCircleHistory(circle: PublicKey | string, opts: History
     }
   };
   try {
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, missing.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(concurrencyFor(connection.rpcEndpoint), missing.length) }, worker));
   } finally {
     // Save what we did get, even if a later fetch failed, so the next try starts further on.
     if (store && fetched.size) {
