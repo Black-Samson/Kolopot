@@ -1,0 +1,94 @@
+# Safety net for the production bot (@Kolopot_bot). Every 2 hours: ask Telegram where the
+# webhook points (getWebhookInfo). If it's missing, points anywhere else, or Telegram reported
+# a delivery error since the last check, set it again to the production URL with the secret
+# token. Pending updates are kept, so messages sent while it was down still get answered.
+# It also checks that Vercel lets Telegram through: /api/telegram without the secret must
+# answer our own 401, not a 403 from Vercel's deployment protection.
+#
+# Repository secrets: TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET (same values as on Vercel).
+# Nothing here prints them; GitHub also masks secrets in logs.
+# "Run workflow" with force=true re-sets the webhook even when it looks fine.
+name: Webhook guard
+
+on:
+  schedule:
+    - cron: "41 */2 * * *" # every 2 hours, off the hour (GitHub is busiest on the hour)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Re-set the webhook even if it looks fine"
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: webhook-guard
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EXPECTED_URL: https://kolopot.vercel.app/api/telegram
+      TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+      FORCE: ${{ inputs.force || false }}
+    steps:
+      - name: Check the webhook and re-set it if needed
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ] || [ -z "$SECRET" ]; then
+            echo "Set the TELEGRAM_BOT_TOKEN and TELEGRAM_WEBHOOK_SECRET repository secrets." >&2
+            exit 1
+          fi
+          api() { curl --silent --show-error --max-time 20 --retry 2 --retry-all-errors "https://api.telegram.org/bot${TOKEN}/$@"; }
+
+          me=$(api getMe | jq -r '.result.username // empty')
+          if [ "${me,,}" != "kolopot_bot" ]; then
+            echo "TELEGRAM_BOT_TOKEN isn't the production bot's token (getMe said: ${me:-error})." >&2
+            exit 1
+          fi
+
+          info=$(api getWebhookInfo)
+          url=$(jq -r '.result.url // ""' <<<"$info")
+          pending=$(jq -r '.result.pending_update_count // 0' <<<"$info")
+          err=$(jq -r '.result.last_error_message // ""' <<<"$info")
+          err_date=$(jq -r '.result.last_error_date // 0' <<<"$info")
+          echo "Webhook: ${url:-(none)} · pending updates: $pending"
+          [ -n "$err" ] && echo "Last error: $err ($(date -u -d "@$err_date" +%FT%TZ))"
+
+          reason=""
+          if [ "$url" != "$EXPECTED_URL" ]; then reason="it points at '${url:-(none)}'"
+          elif [ -n "$err" ] && [ "$err_date" -gt "$(( $(date +%s) - 3 * 3600 ))" ]; then reason="Telegram reported an error in the last 3 hours"
+          elif [ "$FORCE" = "true" ]; then reason="force=true"
+          fi
+
+          if [ -n "$reason" ]; then
+            echo "Re-setting the webhook: $reason."
+            r=$(api setWebhook \
+              --data-urlencode "url=$EXPECTED_URL" \
+              --data-urlencode "secret_token=$SECRET" \
+              --data-urlencode 'allowed_updates=["message"]' \
+              --data-urlencode "drop_pending_updates=false")
+            if [ "$(jq -r .ok <<<"$r")" != "true" ]; then
+              echo "setWebhook failed: $(jq -r .description <<<"$r")" >&2
+              exit 1
+            fi
+            url=$(api getWebhookInfo | jq -r '.result.url // ""')
+            [ "$url" = "$EXPECTED_URL" ] || { echo "Still wrong after re-setting: ${url:-(none)}" >&2; exit 1; }
+            echo "Webhook is now $url (with the secret token)."
+          else
+            echo "Webhook is fine. Nothing to do."
+          fi
+
+      - name: Check Vercel lets Telegram through
+        run: |
+          set -euo pipefail
+          code=$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 -X POST "$EXPECTED_URL" -d '{}')
+          echo "POST /api/telegram without the secret → HTTP $code (expected 401 from our route)"
+          if [ "$code" != "401" ]; then
+            echo "Unexpected status: Vercel protection or the app may be blocking Telegram." >&2
+            exit 1
+          fi
