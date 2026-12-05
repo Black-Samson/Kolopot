@@ -8,8 +8,8 @@ Everyone pays into a pot that no single person controls. Each round, the full po
 🚧 Work in progress. This README is filled in as the build progresses (see `docs/PROMPTS.md`, Prompt 15).
 
 ## Live links
-- Web app: _TBD_
-- Telegram bot: _TBD_
+- Web app: https://kolopot.vercel.app (devnet)
+- Telegram bot: [@Kolopot_bot](https://t.me/Kolopot_bot)
 - Program ID (devnet): [`GZdgwNqrftaedYB3rNPXnXU2ivHoTrR874Fpw5aN7bKz`](https://explorer.solana.com/address/GZdgwNqrftaedYB3rNPXnXU2ivHoTrR874Fpw5aN7bKz?cluster=devnet)
 - Demo video (≤ 3 min): _TBD_
 
@@ -51,9 +51,24 @@ Devnet test tokens: `pnpm --filter @kolopot/core faucet:setup` once, then the
 **Get 100 test USDC** button or `/faucet` (devnet only, once per wallet per 24 h).
 Bot commands and details: `packages/bot/README.md`.
 
-### Deployed webhook
+Local testing uses a **separate dev bot** (`TELEGRAM_DEV_BOT_TOKEN` in `.env`), so it never
+takes over the deployed bot. `dev:tunnel` refuses to start without one.
+
+### Deploy (Vercel, free plan)
+The web app and the bot (a webhook inside it) run on Vercel. Every push to `main` redeploys.
+- Vercel project settings: **Root Directory `apps/web`**, framework Next.js, Node 22.x,
+  "Include files outside the root directory" on (the app imports `packages/core` and `packages/bot`).
+  Vercel finds `pnpm-lock.yaml` at the repo root and installs the whole workspace.
+- Fluid compute is on (`apps/web/vercel.json`): the Solana Pay watcher needs a function to stay
+  up to ~4 minutes after answering a wallet (see `docs/DECISIONS.md`).
+- Environment variables (Production): every variable in `.env.example` except
+  `TELEGRAM_DEV_BOT_*`, with `NEXT_PUBLIC_WEB_URL` set to the production URL. Mark the keys
+  and secrets (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `COINGECKO_API_KEY`,
+  `SUPABASE_SERVICE_ROLE_KEY`, `FAUCET_SECRET_KEY`, `CRON_SECRET`) as *Sensitive*. `NEXT_PUBLIC_*`
+  values are baked in at build time: redeploy after changing one.
+- After the first deploy, point the bot at it:
 ```bash
-pnpm --filter @kolopot/bot set-webhook          # points the bot at NEXT_PUBLIC_WEB_URL/api/telegram
+pnpm --filter @kolopot/bot set-webhook https://kolopot.vercel.app   # with the secret token
 pnpm --filter @kolopot/bot set-webhook --info   # where it points and Telegram's last error
 ```
 

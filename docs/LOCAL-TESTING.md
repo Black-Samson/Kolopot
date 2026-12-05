@@ -21,7 +21,15 @@ Everything runs on your computer (WSL). A free Cloudflare quick tunnel gives it 
    is never printed). Run it again later to top the faucet back up.
 4. `.env` must have a real `TELEGRAM_WEBHOOK_SECRET` (not the placeholder). Generate one with
    `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
-5. **Phantom:** Settings → Developer Settings → turn on **Testnet Mode** and pick **Solana Devnet**
+5. **A separate dev bot** (so local testing never takes over the real bot on Vercel):
+   in Telegram, open **@BotFather** → `/newbot` → name it e.g. "Kolopot Dev" → username e.g.
+   `kolopot_dev_<something>_bot` → copy the token. Then `/setprivacy` → pick the dev bot → **Disable**
+   (same as the main bot, so it sees commands in groups). Put the token in `.env` as
+   `TELEGRAM_DEV_BOT_TOKEN=` and the username as `TELEGRAM_DEV_BOT_USERNAME=`. Make a small test
+   group (e.g. "ajo-dev") and add the dev bot to it. Never set these two on Vercel.
+   `pnpm dev:web` / `dev:tunnel` / `dev:bot` all use the dev bot when it's set, and `dev:tunnel`
+   and `dev:bot` refuse to start without it.
+6. **Phantom:** Settings → Developer Settings → turn on **Testnet Mode** and pick **Solana Devnet**
    (in the browser extension and in the iPhone app). Make two accounts (Account 1, Account 2).
 
 ## Start it (two terminal tabs, both in WSL, in the repo folder)
@@ -38,8 +46,8 @@ restarting. Ctrl+C in tab 2 closes the tunnel and removes the webhook.
 (Optional third tab, only to test the bot without the website: `pnpm dev:bot` runs it with long
 polling. Don't run it together with tab 2: long polling removes the webhook.)
 
-When you're done testing locally and the site is deployed: `pnpm --filter @kolopot/bot set-webhook`
-points the bot back at `NEXT_PUBLIC_WEB_URL`.
+The production bot keeps running on Vercel the whole time: these commands only ever touch the
+dev bot. Test in your dev group with the dev bot, and in the real group with the real bot.
 
 ## Test script (PC with the Phantom extension)
 
@@ -85,7 +93,9 @@ In every case the group is told "✅ … paid", even if no Kolopot page is open.
 ## If something goes wrong
 
 - "Nothing is answering on http://localhost:3000": start tab 1 first.
-- The bot doesn't answer in the group: `pnpm --filter @kolopot/bot set-webhook --info` shows the
-  webhook URL and Telegram's last error.
+- The dev bot doesn't answer in the dev group: is tab 2 still running? Then check the dev bot
+  is in that group with privacy mode disabled.
+- The production bot doesn't answer: `pnpm --filter @kolopot/bot set-webhook --info` shows its
+  webhook URL and Telegram's last error. It should be `https://kolopot.vercel.app/api/telegram`.
 - Phantom says the transaction may fail, or shows no USDC: check Testnet Mode → Solana Devnet.
 - "Not enough funds": tap **Get 100 test USDC**.
