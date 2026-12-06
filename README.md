@@ -7,6 +7,7 @@
 | 🌐 Web app | **https://kolopot.vercel.app** (Solana devnet) |
 | 🤖 Telegram bot | **[@Kolopot_bot](https://t.me/Kolopot_bot)** — add it to a group and send `/newcircle` |
 | ⛓️ Program (devnet) | [`GZdgwNqrftaedYB3rNPXnXU2ivHoTrR874Fpw5aN7bKz`](https://explorer.solana.com/address/GZdgwNqrftaedYB3rNPXnXU2ivHoTrR874Fpw5aN7bKz?cluster=devnet) |
+| 👀 Live circle (devnet, mid-round) | [kolopot.vercel.app/c/fnEu…KK4y](https://kolopot.vercel.app/c/fnEu38L2GPoGMZtQv9Mj9wu2iEmxnHMgPLGPxYkKK4y): round 1 paid out, round 2 waiting on one member |
 | 🎬 Demo video (3 min) | _link coming_ |
 
 > Built for **Long Tail** (CoinGecko API × Superteam Earn, Solana), Consumer Apps track.
