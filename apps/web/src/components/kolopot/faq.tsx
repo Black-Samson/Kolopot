@@ -55,11 +55,12 @@ const FAQ: { q: string; a: ReactNode }[] = [
 
 export function Faq() {
   return (
-    <section aria-labelledby="faq" className="flex flex-col gap-1 rounded-xl border bg-card px-5 pt-5 pb-1 shadow-xs">
-      <h2 id="faq" className="text-sm font-semibold text-muted-foreground">
-        Questions
+    <section aria-labelledby="faq" className="flex flex-col gap-2">
+      <h2 id="faq" className="text-lg font-bold">
+        Frequently asked questions
       </h2>
-      <Accordion type="single" collapsible>
+      {/* No defaultValue: every question starts closed. */}
+      <Accordion type="single" collapsible className="border-t">
         {FAQ.map(({ q, a }, i) => (
           <AccordionItem key={q} value={`q${i}`}>
             <AccordionTrigger className="min-h-11 items-center text-base font-semibold hover:no-underline">{q}</AccordionTrigger>
