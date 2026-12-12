@@ -1,4 +1,4 @@
-// Checks that the migrations in supabase/migrations/ have been applied: all 7 tables exist, the
+// Checks that the migrations in supabase/migrations/ have been applied: all 9 tables exist, the
 // server key can read them, and Row Level Security is ON with no policies on each.
 //
 //   pnpm --filter @kolopot/core check-supabase
@@ -16,6 +16,9 @@ const TABLES = [
   // 0002_tx_and_faucet.sql
   "processed_txs",
   "faucet_claims",
+  // 0004_web_circles.sql
+  "circle_profiles",
+  "faucet_ip_claims",
 ] as const;
 
 async function main() {

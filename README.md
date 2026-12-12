@@ -126,7 +126,7 @@ Every variable is explained in `.env.example`. Only `NEXT_PUBLIC_*` values reach
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | supabase.com → new project → Project Settings → API Keys (the **secret** key, not the publishable one) |
 | `NEXT_PUBLIC_WEB_URL` | `http://localhost:3000` locally |
 
-Then apply `supabase/migrations/0001…0003` in order in the Supabase SQL editor (`supabase/README.md`), and check everything:
+Then apply `supabase/migrations/0001…0004` in order in the Supabase SQL editor (`supabase/README.md`), and check everything:
 ```bash
 pnpm --filter @kolopot/core check-supabase    # tables exist, RLS on
 pnpm --filter @kolopot/core check-coingecko   # live ₦ rate + history
