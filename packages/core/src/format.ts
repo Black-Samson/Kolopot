@@ -123,3 +123,16 @@ export function formatFiat(value: number, code: FiatCode): string {
   }
   return f.format(value);
 }
+
+/** "usdc" or "cngn": what a circle saves in (see tokens.ts). */
+export type TokenKindCode = "usdc" | "cngn";
+
+/** 10_000_000_000n, "cngn" → "10,000.00 cNGN"; "usdc" → "10,000.00 USDC". Both have 6 decimals. */
+export function formatTokenAmount(baseUnits: bigint, kind: TokenKindCode): string {
+  return kind === "cngn" ? `${formatUsdc(baseUnits)} cNGN` : formatUsdcWithUnit(baseUnits);
+}
+
+/** cNGN base units → its face value in naira (1 cNGN = ₦1 by design; the market price can differ). */
+export function cngnFaceNaira(baseUnits: bigint): number {
+  return usdcToNgn(baseUnits, 1);
+}

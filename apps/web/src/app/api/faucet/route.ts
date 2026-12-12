@@ -2,13 +2,13 @@
 // test mint only) live in @kolopot/core. Telegram-linked wallets claim as before; other wallets
 // (website-only users) sign a short message to prove the wallet is theirs, and each IP gets a
 // few claims per 24 h (stored only as a salted hash).
-import { explorerTxUrl, faucetProofMessage, isFaucetConfigured, requestTestUsdcWeb } from "@kolopot/core";
+import { explorerTxUrl, faucetProofMessage, isCngnConfigured, isFaucetConfigured, requestTestUsdcWeb } from "@kolopot/core";
 import { z } from "zod";
 import { Base58Key, fail, json, readBody, serverError } from "@/lib/server/http";
 import { log } from "@/lib/server/telegram";
 
 export async function GET(): Promise<Response> {
-  return json({ ok: true, enabled: isFaucetConfigured() });
+  return json({ ok: true, enabled: isFaucetConfigured(), cngn: isFaucetConfigured() && isCngnConfigured() });
 }
 
 const Body = z.object({
@@ -39,7 +39,13 @@ export async function POST(req: Request): Promise<Response> {
       const status = r.reason === "cooldown" || r.reason === "ip_cooldown" ? 429 : 400;
       return fail(status, r.message + when, { reason: r.reason });
     }
-    return json({ ok: true, signature: r.signature, explorerUrl: explorerTxUrl(r.signature), solTopUp: r.solTopUpLamports > 0 });
+    return json({
+      ok: true,
+      signature: r.signature,
+      explorerUrl: explorerTxUrl(r.signature),
+      solTopUp: r.solTopUpLamports > 0,
+      cngnSent: r.cngnAmount > 0n,
+    });
   } catch (e) {
     return serverError("POST /api/faucet", e);
   }

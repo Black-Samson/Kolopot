@@ -1,5 +1,14 @@
 import "server-only";
-import { COINGECKO_ATTRIBUTION, getConfig, getLiveRates, getUsdcFiatRates, type CircleView, type DisplayCurrency } from "@kolopot/core";
+import {
+  COINGECKO_ATTRIBUTION,
+  getCngnPeg,
+  getConfig,
+  getLiveRates,
+  getUsdcFiatRates,
+  tokenForMint,
+  type CircleView,
+  type DisplayCurrency,
+} from "@kolopot/core";
 import { log } from "./telegram";
 
 export interface RatePayload {
@@ -50,3 +59,42 @@ export async function ngnRate(): Promise<RatePayload | null> {
 
 /** Is this circle on a test mint rather than real USDC? */
 export const isTestToken = (c: CircleView) => c.mint !== getConfig().solana.usdcMint.toBase58();
+
+export interface TokenPayload {
+  kind: "usdc" | "cngn";
+  label: string;
+  test: boolean;
+}
+
+/** What the circle saves in. Unknown mints show as USDC-shaped "tokens" but flagged as test. */
+export function circleToken(c: CircleView): TokenPayload {
+  const t = tokenForMint(c.mint);
+  return t ? { kind: t.kind, label: t.label, test: t.test } : { kind: "usdc", label: "test token", test: true };
+}
+
+export interface PegPayload {
+  ngnPerCngn: number;
+  usdPerCngn: number;
+  deviationPct: number;
+  asOf: string;
+  attribution: typeof COINGECKO_ATTRIBUTION;
+  source: { endpoint: string; params: Record<string, string | boolean>; fetchedAt: string };
+}
+
+/** cNGN's market price vs ₦1 from CoinGecko, or null (then the UI says it's unavailable). */
+export async function cngnPeg(): Promise<PegPayload | null> {
+  try {
+    const p = await getCngnPeg();
+    return {
+      ngnPerCngn: p.ngnPerCngn,
+      usdPerCngn: p.usdPerCngn,
+      deviationPct: p.deviationPct,
+      asOf: p.lastUpdatedAt.toISOString(),
+      attribution: COINGECKO_ATTRIBUTION,
+      source: { endpoint: p.endpoint.path, params: p.endpoint.params, fetchedAt: p.fetchedAt.toISOString() },
+    };
+  } catch (e) {
+    log(`CoinGecko cNGN price unavailable: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
+}

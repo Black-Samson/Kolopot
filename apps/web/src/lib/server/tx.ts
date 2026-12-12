@@ -6,10 +6,11 @@ import {
   buildJoinTx,
   buildPayoutTx,
   defaultCircleMint,
-  formatUsdcWithUnit,
+  formatTokenAmount,
   getCircle,
   getConnection,
   isFaucetConfigured,
+  tokenForMint,
   type BuiltTx,
   type CircleView,
 } from "@kolopot/core";
@@ -57,13 +58,13 @@ export function parseKey(v: string, what = "address"): PublicKey {
 }
 
 const MIN_FEE_LAMPORTS = 0.003 * LAMPORTS_PER_SOL;
-const faucetHint = () => (isFaucetConfigured() ? " Tap “Get 100 test USDC” to get some." : "");
+const faucetHint = () => (isFaucetConfigured() ? " Tap “Get test money” to get some." : "");
 
 export async function needSol(account: PublicKey, lamports = MIN_FEE_LAMPORTS) {
   if ((await getConnection().getBalance(account)) < lamports) {
     throw new TxRefused(
       `Your wallet needs a little SOL for the network fee (about ${(lamports / LAMPORTS_PER_SOL).toFixed(3)} SOL).` +
-        (isFaucetConfigured() ? " Tap “Get 100 test USDC”: it also sends some devnet SOL to empty wallets." : ""),
+        (isFaucetConfigured() ? " Tap “Get test money”: it also sends some devnet SOL to empty wallets." : ""),
       "low_sol",
     );
   }
@@ -158,6 +159,7 @@ export async function buildContribute(account: PublicKey, circle: PublicKey, ref
   }
   if (me.paid) throw new TxRefused("You've already paid this round. ✅", "already_paid");
 
+  const kind = tokenForMint(c.mint)?.kind ?? "usdc";
   const ata = getAssociatedTokenAddressSync(new PublicKey(c.mint), account, true);
   const balance = await getConnection()
     .getTokenAccountBalance(ata)
@@ -165,7 +167,7 @@ export async function buildContribute(account: PublicKey, circle: PublicKey, ref
     .catch(() => 0n);
   if (balance < c.contributionAmount) {
     throw new TxRefused(
-      `You need ${formatUsdcWithUnit(c.contributionAmount)} in this wallet and have ${formatUsdcWithUnit(balance)}.${faucetHint()}`,
+      `You need ${formatTokenAmount(c.contributionAmount, kind)} in this wallet and have ${formatTokenAmount(balance, kind)}.${faucetHint()}`,
       "low_balance",
     );
   }

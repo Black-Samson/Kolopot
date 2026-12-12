@@ -67,7 +67,27 @@ export interface CirclePayload {
   hasChat: boolean;
   rate: RateJson | null;
   testToken: boolean;
+  /** What the circle saves in. */
+  token: TokenJson;
+  /** cNGN market price vs ₦1 (only for cNGN circles; null if unavailable). */
+  peg: PegJson | null;
   faucetEnabled: boolean;
+}
+
+export interface TokenJson {
+  kind: "usdc" | "cngn";
+  /** "USDC", "test USDC", "test cNGN". */
+  label: string;
+  test: boolean;
+}
+
+export interface PegJson {
+  ngnPerCngn: number;
+  usdPerCngn: number;
+  deviationPct: number;
+  asOf: string;
+  attribution: { text: string; url: string };
+  source: { endpoint: string; params: Record<string, string | boolean>; fetchedAt: string };
 }
 
 export interface BuiltTxJson {

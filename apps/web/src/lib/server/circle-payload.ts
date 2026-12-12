@@ -1,17 +1,19 @@
 import "server-only";
 import { getChatForCircle, getCircle, getCircleProfile, getConfig, getUsernamesForWallets, isFaucetConfigured, type CircleView } from "@kolopot/core";
-import { isTestToken, ngnRate } from "./circle-json";
+import { circleToken, cngnPeg, isTestToken, ngnRate } from "./circle-json";
 import { log } from "./telegram";
 
 /** Everything a page needs about a circle, read from the chain (+ names and the ₦ rate). */
 export async function circlePayload(address: string) {
   const circle = await getCircle(address);
   if (!circle) return null;
-  const [chat, profileRow, names, rate] = await Promise.all([
+  const token = circleToken(circle);
+  const [chat, profileRow, names, rate, peg] = await Promise.all([
     getChatForCircle(address).catch((e: unknown) => (log(`chat lookup: ${String(e)}`), null)),
     getCircleProfile(address).catch((e: unknown) => (log(`profile lookup: ${String(e)}`), null)),
     getUsernamesForWallets(circle.members.map((m) => m.wallet)).catch(() => new Map<string, string>()),
     ngnRate(),
+    token.kind === "cngn" ? cngnPeg() : Promise.resolve(null),
   ]);
   // A profile only counts if it names the circle's real (on-chain) admin.
   const profile = profileRow && profileRow.adminWallet === circle.admin ? profileRow : null;
@@ -23,8 +25,12 @@ export async function circlePayload(address: string) {
     hasChat: chat !== null,
     rate,
     testToken: isTestToken(circle),
+    token,
+    peg,
     // The faucet only helps if it mints this circle's token.
-    faucetEnabled: isFaucetConfigured() && getConfig().solana.testUsdcMint?.toBase58() === circle.mint,
+    faucetEnabled:
+      isFaucetConfigured() &&
+      (getConfig().solana.testUsdcMint?.toBase58() === circle.mint || getConfig().solana.testCngnMint?.toBase58() === circle.mint),
   };
 }
 
