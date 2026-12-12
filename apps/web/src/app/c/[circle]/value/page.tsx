@@ -6,7 +6,7 @@ export const metadata = { title: "Your pot in dollars and naira · Kolopot" };
 
 export default function ValuePage({ params }: PageProps<"/c/[circle]/value">) {
   return (
-    <PageShell title="Your pot in dollars and naira">
+    <PageShell width="wide" title="Your pot in dollars and naira">
       <Suspense fallback={<ValueSkeleton />}>
         <ValueCard params={params} />
       </Suspense>

@@ -7,7 +7,7 @@ export const metadata = { title: "Join the circle · Kolopot" };
 
 export default function JoinPage() {
   return (
-    <PageShell title="Join the circle">
+    <PageShell width="wide" title="Join the circle">
       <Suspense>
         <JoinCircle botUsername={botUsername()} />
       </Suspense>

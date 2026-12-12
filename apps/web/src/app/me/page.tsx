@@ -5,7 +5,7 @@ export const metadata = { title: "My circles · Kolopot" };
 
 export default function MePage() {
   return (
-    <PageShell title="My circles" subtitle="Circles this wallet started or joined, read from Solana.">
+    <PageShell width="wide" title="My circles" subtitle="Circles this wallet started or joined, read from Solana.">
       <MyCircles />
     </PageShell>
   );
