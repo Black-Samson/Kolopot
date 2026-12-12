@@ -7,6 +7,7 @@ import {
   COINGECKO_ATTRIBUTION,
   formatNgn,
   formatRateAsOf,
+  formatTokenAmount,
   formatUsdcWithUnit,
   usdcToNgn,
   type CircleView,
@@ -143,7 +144,7 @@ export const HELP = msg(
     "/pay: pay your share for this round",
     "/status: who has paid and whose turn it is",
     "/card: a picture of the circle's status to save and share",
-    "/faucet: get 100 test USDC for trying Kolopot (devnet only)",
+    "/faucet: get free test money (100 test USDC, plus test cNGN for naira circles) for trying Kolopot (devnet only)",
     "/help: this message",
     "",
     "No Telegram? Everything also works on the website: start a circle, share the invite link, pay and release the pot from your phone.",
@@ -521,10 +522,17 @@ export const FAUCET_DISABLED = msg("Test USDC is only available on the devnet te
 
 export const FAUCET_WORKING = msg("Sending you 100 test USDC… ⏳");
 
-export function faucetDone(input: { amount: bigint; solTopUpLamports: number; wallet: string; explorerUrl: string }): Message {
+export function faucetDone(input: {
+  amount: bigint;
+  solTopUpLamports: number;
+  wallet: string;
+  explorerUrl: string;
+  cngnAmount?: bigint;
+}): Message {
+  const cngn = input.cngnAmount && input.cngnAmount > 0n ? ` and ${formatTokenAmount(input.cngnAmount, "cngn")}` : "";
   const sol = input.solTopUpLamports > 0 ? ` I also sent ${input.solTopUpLamports / 1e9} devnet SOL so you can pay network fees.` : "";
   return msg(
-    `✅ Sent ${formatUsdcWithUnit(input.amount)} (test tokens) to <code>${shortWallet(input.wallet)}</code>.${sol}\n` +
+    `✅ Sent ${formatUsdcWithUnit(input.amount)}${cngn} (test tokens) to <code>${shortWallet(input.wallet)}</code>.${sol}\n` +
       "🧪 <i>These are devnet test tokens with no real value.</i>",
     [{ text: "See it on Solana Explorer", url: input.explorerUrl }],
   );

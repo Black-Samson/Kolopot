@@ -346,7 +346,7 @@ export function createBot(core: BotCore, opts: CreateBotOptions): Bot {
     if (!r.ok) return reply(ctx, M.faucetRefused(r.message, r.nextClaimAt));
     await reply(
       ctx,
-      M.faucetDone({ amount: r.amount, solTopUpLamports: r.solTopUpLamports, wallet, explorerUrl: core.explorerTxUrl(r.signature) }),
+      M.faucetDone({ amount: r.amount, cngnAmount: r.cngnAmount, solTopUpLamports: r.solTopUpLamports, wallet, explorerUrl: core.explorerTxUrl(r.signature) }),
     );
   });
 

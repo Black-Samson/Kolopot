@@ -255,3 +255,11 @@ describe("pay messages fit in one photo caption (Telegram: 1024 characters)", ()
     expect(M.visibleLength("💸")).toBe(2); // UTF-16, like Telegram
   });
 });
+
+describe("faucetDone with cNGN", () => {
+  it("names both test tokens when cNGN was sent", () => {
+    const m = M.faucetDone({ amount: 100_000_000n, cngnAmount: 150_000_000_000n, solTopUpLamports: 0, wallet: "GExo8hWqY4xKZz5x8E8vQ1bQ8nq5j3ym1111111111", explorerUrl: "https://x" });
+    expect(m.text).toContain("100.00 USDC and ");
+    expect(m.text).toContain("150,000");
+  });
+});
