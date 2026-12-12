@@ -1,10 +1,11 @@
 # Kolopot
 
-**Ajo / Esusu savings circles on Solana, run from your Telegram group. Nobody holds the pot, every payment is on-chain, and every amount is shown in naira.**
+**Ajo / Esusu savings circles on Solana, run from your Telegram group or straight from the website. Nobody holds the pot, every payment is on-chain, and every amount is shown in naira.**
 
 | | |
 |---|---|
 | 🌐 Web app | **https://kolopot.vercel.app** (Solana devnet) |
+| 🧭 No Telegram? | **[kolopot.vercel.app/start](https://kolopot.vercel.app/start)**: connect a wallet, get test money, start a circle and share the invite |
 | 🤖 Telegram bot | **[@Kolopot_bot](https://t.me/Kolopot_bot)** — add it to a group and send `/newcircle` |
 | ⛓️ Program (devnet) | [`GZdgwNqrftaedYB3rNPXnXU2ivHoTrR874Fpw5aN7bKz`](https://explorer.solana.com/address/GZdgwNqrftaedYB3rNPXnXU2ivHoTrR874Fpw5aN7bKz?cluster=devnet) |
 | 👀 Live circle (devnet, mid-round) | [kolopot.vercel.app/c/fnEu…KK4y](https://kolopot.vercel.app/c/fnEu38L2GPoGMZtQv9Mj9wu2iEmxnHMgPLGPxYkKK4y): round 1 paid out, round 2 waiting on one member |
@@ -22,7 +23,17 @@ Ajo (Yoruba) or Esusu is how millions of Nigerians save: a group pays a fixed am
 2. **Join:** members tap the link, connect Phantom or Solflare, and take a seat. Payout order is join order. When the last seat fills, round 1 starts.
 3. **Pay:** each round the bot posts **Pay my share**. Everyone pays the same USDC amount into a vault that **only the program controls**. The bot announces each payment in the group.
 4. **Pot released:** once everyone has paid, anyone in the group can tap **Release the pot**. The program sends the full pot to that round's member, and the next round starts.
-5. **Proof:** the dashboard shows who paid, whose turn it is and every transaction, linked to Solana Explorer. The value card shows the pot in USDC and ₦ using CoinGecko's real rate history.
+5. **Proof:** the dashboard shows who paid, whose turn it is, each member's on-time record and every transaction, linked to Solana Explorer. The value card shows the pot in USDC and ₦ using CoinGecko's real rate history.
+
+### Everything also works on the website
+- **Start on the web** (`/start`): connect Phantom or Solflare, tap **Get test money** (same limits as `/faucet`), create a circle, then share the invite link, QR code, or WhatsApp / Telegram / X buttons. Link it to a Telegram group later with `/attach <circle>` (checked on-chain: only the circle's admin can attach it).
+- **My circles** (`/me`): every circle your wallet runs or belongs to.
+- **Savings goal:** a label, category (Rent, School fees, Business, Wedding, Other) and target date, with a progress bar.
+- **Save in dollars (USDC) or naira (cNGN):** naira circles use a devnet test cNGN token (1 cNGN = ₦1 face value). The value page shows the **real** cNGN's peg health and liquidity on Solana mainnet from CoinGecko, labelled as mainnet market data.
+- **Display currency:** ₦ by default, or R, $, £, € (only currencies CoinGecko supports), remembered in your browser.
+- **Private circles:** names and wallets are hidden from non-members on the website. Members unlock by signing a message. Payments are still public on Solana; the page says so.
+- **On-time record:** "On time in 4 of 5 rounds" per member, computed only from the program's events.
+- **Where this data comes from:** a drawer listing each CoinGecko call with its parameters, fetch time and a short response hash. Tap any converted amount to see the rate, its time and the endpoint it came from.
 
 ```mermaid
 flowchart LR
@@ -53,6 +64,15 @@ CoinGecko is how every amount reaches people in the currency they think in. Ever
 | `GET /simple/price?ids=usd-coin,solana&vs_currencies=ngn,usd&include_last_updated_at=true` | Every live ₦ amount: the create form (type the amount in ₦, see the exact USDC), join, pay buttons ("≈ ₦… · rate as of …"), dashboard, bot messages, the `/card` status picture | 60 s |
 | `GET /coins/usd-coin/market_chart?vs_currency=ngn&days=90\|365\|1095\|max` | Value card chart: ₦ per USDC over 3M / 1Y / 3Y / All, with a one-line summary computed from the first and last points | 24 h |
 | `GET /coins/usd-coin/market_chart/range?vs_currency=ngn&from=…&to=…` | Value card "₦ when paid": each on-chain payment is priced at CoinGecko's rate for that day (never a later one) and compared with today | 24 h |
+| `GET /simple/price?ids=usd-coin&vs_currencies=ngn,zar,usd,gbp,eur&include_last_updated_at=true` | The display currency picker (₦, R, $, £, €) and the tap-an-amount explanation | 60 s |
+| `GET /simple/supported_vs_currencies` | Checked once by hand to pick the picker's currencies (GHS and KES are not supported, so they aren't offered) | n/a |
+| `GET /simple/price?ids=compliant-naira&vs_currencies=ngn,usd&include_last_updated_at=true` | cNGN peg check: price vs ₦1 and how far off peg | 60 s |
+| `GET /onchain/simple/networks/solana/token_price/{USDC},{cNGN}?include_24hr_vol=true&include_total_reserve_in_usd=true` | "Peg check on Solana": DEX prices of the real (mainnet) USDC and cNGN, plus cNGN 24 h volume | 5 min |
+| `GET /onchain/networks/solana/tokens/{cNGN}/pools` | "cNGN liquidity on Solana": top pools and total liquidity (mainnet) | 5 min |
+
+Mainnet mints: USDC `EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`, cNGN `3jiqwBQVRC5zRwHyqvnkQurebJ5RNxg3F5fXMwaxgkv8` (from CoinGecko's `platforms.solana`). Our circles run on devnet test tokens, which have no market; the on-chain cards say so.
+
+**No API key? It still runs.** Leave `COINGECKO_API_KEY` empty and the app uses CoinGecko's public endpoint (`https://api.coingecko.com/api/v3`, no key, ~20 calls/min). Rates, history and the cNGN peg all work. Only the two `/onchain/...` cards need a key; without one they say "needs a CoinGecko API key" instead of guessing.
 
 Caching: an in-memory layer in front of a Supabase `rate_cache` table, shared by all Vercel instances. Calls go through one client with timeouts, retries with backoff on 429/5xx, and a rate limiter. The key is sent only as a header (`x-cg-pro-api-key`); base URL and header name are configurable (`COINGECKO_BASE_URL`, `COINGECKO_API_KEY_HEADER`). If CoinGecko can't be reached, the app says "₦ value unavailable" instead of guessing.
 
@@ -76,7 +96,9 @@ Events: `CircleCreated`, `MemberJoined`, `Contributed`, `PaidOut`, `CircleComple
 - **Wallets:** `@solana/wallet-adapter` (Phantom, Solflare) on desktop; on a phone the pay page opens Phantom or Solflare directly.
 - **Solana Pay:** `/api/pay/<circle>` is a [transaction request](https://docs.solanapay.com/spec#specification-transaction-request) endpoint. `/pay` in the chat also sends a QR, so any Solana Pay wallet can pay, and the payment is announced when it lands.
 - **Wallet linking:** the member signs a one-time message (no transaction, no fee) to prove they own the wallet.
-- **Devnet test USDC:** a **Get 100 test USDC** button / `/faucet` mints our own 6-decimal test token (once per wallet per 24 h; devnet only, enforced in code). Circles on it are labelled "Test circle".
+- **Devnet test money:** a **Get test money** button / `/faucet` mints our own 6-decimal test USDC (and test cNGN, if configured), once per wallet per 24 h, devnet only, enforced in code. On the website a wallet without Telegram proves ownership by signing a message, and each network address can claim for at most 5 wallets a day. Circles on test tokens are labelled "Test circle".
+- **Web-created circles:** the server builds `create_circle` and returns a signed ticket; after the wallet signs, it checks the ticket, the `CircleCreated` event and the account on-chain before saving the circle's name and goal.
+- **On-time record and private-circle unlock** are read from the chain: membership is checked against the circle account, timing against `MemberJoined` / `Contributed` / `PaidOut` events.
 
 ## Why Telegram first
 WhatsApp is where most Ajo groups live, but WhatsApp's official Groups API caps groups at **8 participants**, only works for groups **created through the API**, and requires an **Official Business Account**. Real Ajo groups are bigger than 8 and already exist, so a WhatsApp bot can't join them. Telegram bots can join any group of any size.
@@ -119,7 +141,8 @@ Every variable is explained in `.env.example`. Only `NEXT_PUBLIC_*` values reach
 | `SOLANA_RPC_URL`, `NEXT_PUBLIC_SOLANA_RPC_URL` | `https://api.devnet.solana.com` works; a free Helius devnet URL is faster (server one only) |
 | `NEXT_PUBLIC_KOLOPOT_PROGRAM_ID`, `NEXT_PUBLIC_USDC_MINT` | Already set to the deployed devnet program and Circle's devnet USDC |
 | `NEXT_PUBLIC_TEST_USDC_MINT`, `FAUCET_SECRET_KEY` | Filled in by `pnpm --filter @kolopot/core faucet:setup` (needs devnet SOL) |
-| `COINGECKO_API_KEY` | Your CoinGecko Pro key. No key? Set `COINGECKO_BASE_URL=https://api.coingecko.com/api/v3`, `COINGECKO_API_KEY_HEADER=x-cg-demo-api-key` and leave the key empty (public endpoint, lower limits) |
+| `COINGECKO_API_KEY` | Your CoinGecko Pro key. **Optional:** leave it empty and the app falls back to the public endpoint with no key (lower limits; the two on-chain cards show "needs a key") |
+| `NEXT_PUBLIC_TEST_CNGN_MINT` | Optional. Filled in by `pnpm --filter @kolopot/core cngn:setup`; enables "Save in naira (cNGN)" |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` | [@BotFather](https://t.me/BotFather) → `/newbot`, then `/setprivacy` → Disable |
 | `TELEGRAM_WEBHOOK_SECRET`, `CRON_SECRET` | Any long random string (`openssl rand -hex 32`) |
 | `TELEGRAM_DEV_BOT_TOKEN`, `TELEGRAM_DEV_BOT_USERNAME` | A second BotFather bot, for local testing only |
@@ -150,8 +173,9 @@ Add the dev bot to a Telegram group and send `/help`. A step-by-step test script
 ## Tests
 ```bash
 pnpm anchor-test                          # program: 24 tests on a local validator (full rotations, every refusal)
-pnpm --filter @kolopot/core test          # core: 95 tests (rates, caching, linking, circles, value card maths)
-pnpm --filter @kolopot/bot test           # bot: 120 tests (every command and message, valid Telegram HTML)
+pnpm --filter @kolopot/core test          # core: 115 tests (rates, caching, linking, circles, faucet, on-time record, value card maths)
+pnpm --filter @kolopot/bot test           # bot: 139 tests (every command and message, valid Telegram HTML)
+pnpm --filter @kolopot/core e2e:web -- https://kolopot.vercel.app   # web-only flow on devnet against a deployment
 pnpm lint                                 # web app
 ```
 Secret scan: `gitleaks git .` reports no leaks over the full history (see `docs/DECISIONS.md`, "Pre-submission review").
@@ -168,13 +192,16 @@ supabase/            SQL migrations (mappings, nonces, caches; RLS on everywhere
 docs/                Decisions, local testing, setup, prompts, submission checklist, media
 ```
 
-Pages: `/c/<circle>` dashboard (no wallet needed) · `/c/<circle>/value` value card · `/c/<circle>/join` · `/c/<circle>/pay` · `/create` · `/link` · `/api/og/status/<circle>` status picture.
+Pages: `/start` start on the web · `/me` my circles · `/c/<circle>` dashboard (no wallet needed) · `/c/<circle>/value` value card · `/c/<circle>/join` · `/c/<circle>/pay` · `/create` · `/link` · `/api/og/status/<circle>` status picture.
 
 ## Roadmap
 - **WhatsApp adapter:** DM-based bot plus the shareable status picture for existing groups (see "Why Telegram first").
 - **Penalties and collateral:** today a missed payment simply pauses the round, and the bot says who it's waiting on. Next: an optional deposit, and late fees decided by the group.
 - **Custom payout order** (vote or draw) instead of join order.
 - **P2P rate entry** by group admins, always labelled with its source and time.
+- **On-chain privacy:** today a private circle hides names and wallets on our website only; payments are still public on Solana. Next: confidential transfers so amounts and members aren't readable on-chain.
+- **Autosave:** pay your share automatically each round from a pre-approved allowance, so nobody blocks the round by forgetting.
+- **SafeLock-style locks:** let a member keep their pot locked until a goal date (school fees, rent) instead of receiving it at once.
 - **Mainnet:** real USDC after an independent audit of the program, with on-ramp guidance for naira.
 
 ## Built during the hackathon
