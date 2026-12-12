@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { explorerAccountUrl } from "@kolopot/core";
+import { DataSources } from "@/components/kolopot/data-sources";
 import { GoalProgress } from "@/components/kolopot/goal-progress";
 import { InviteCard } from "@/components/kolopot/invite-card";
 import { TestTokenNote, periodText } from "@/components/kolopot/members";
@@ -102,6 +103,7 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
         >
           See this circle on Solana Explorer <ExternalLink className="size-3" aria-hidden />
         </a>
+        <DataSources />
       </div>
     </div>
     </TokenProvider>
