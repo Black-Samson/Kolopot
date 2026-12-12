@@ -19,7 +19,7 @@
 Ajo (Yoruba) or Esusu is how millions of Nigerians save: a group pays a fixed amount every week or month, and each round one member takes the whole pot. It works on trust in one person, the collector, who holds everyone's money. When a collector disappears or "borrows" the pot, there is no record and no way to get it back. And because people think in naira but prices move, nobody can easily see what their savings are really worth.
 
 ## How it works
-1. **Start:** someone sends `/newcircle` in the group, picks an amount in naira, the number of people, and weekly or monthly. Their wallet creates the circle on Solana.
+1. **Start:** someone sends `/newcircle` in the group, picks an amount in naira (or ₦, R, $, £, € on the website; at least 0.50 USDC per person), the number of people, and weekly or monthly. Their wallet creates the circle on Solana.
 2. **Join:** members tap the link, connect Phantom or Solflare, and take a seat. Payout order is join order. When the last seat fills, round 1 starts.
 3. **Pay:** each round the bot posts **Pay my share**. Everyone pays the same USDC amount into a vault that **only the program controls**. The bot announces each payment in the group.
 4. **Pot released:** once everyone has paid, anyone in the group can tap **Release the pot**. The program sends the full pot to that round's member, and the next round starts.
@@ -30,7 +30,8 @@ Ajo (Yoruba) or Esusu is how millions of Nigerians save: a group pays a fixed am
 - **My circles** (`/me`): every circle your wallet runs or belongs to.
 - **Savings goal:** a label, category (Rent, School fees, Business, Wedding, Other) and target date, with a progress bar.
 - **Save in dollars (USDC) or naira (cNGN):** naira circles use a devnet test cNGN token (1 cNGN = ₦1 face value). The value page shows the **real** cNGN's peg health and liquidity on Solana mainnet from CoinGecko, labelled as mainnet market data.
-- **Display currency:** ₦ by default, or R, $, £, € (only currencies CoinGecko supports), remembered in your browser.
+- **Display currency:** ₦ by default, or R, $, £, € (only currencies CoinGecko supports), remembered in your browser. The create form takes the amount in that currency and shows the exact USDC it fixes.
+- **Light / dark:** System, Light or Dark from the top bar (or the menu on a phone), remembered in your browser, applied before the page paints.
 - **Private circles:** names and wallets are hidden from non-members on the website. Members unlock by signing a message. Payments are still public on Solana; the page says so.
 - **On-time record:** "On time in 4 of 5 rounds" per member, computed only from the program's events.
 - **Where this data comes from:** a drawer listing each CoinGecko call with its parameters, fetch time and a short response hash. Tap any converted amount to see the rate, its time and the endpoint it came from.

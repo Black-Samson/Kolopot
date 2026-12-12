@@ -20,7 +20,9 @@ Everything runs on **Solana devnet** with test tokens. Site: https://kolopot.ver
 7. **Both:** **Pay my share** → approve. The toast confirms, the dashboard ticks "Paid", and the goal progress bar moves.
 8. **Anyone:** **Release the pot** → approve. Round 1 pays out and round 2 starts. The **On-time record** shows "On time in 1 of 1 round" for each member.
 9. **PC:** open **My circles** (`/me`) with the admin wallet: the circle is listed with "You started it" and a status badge (Running / Pay now / Your turn). With the member wallet it shows too.
-10. **Currency picker:** switch ₦ → £ → R. Amounts change, the choice survives a reload, and USDC amounts never change.
+10. **Currency picker:** switch ₦ → £ → R. Amounts change, the choice survives a reload, and USDC amounts never change. On `/start`, the "Each person pays" toggle reads "£ GBP | USDC"; £0.20 is refused ("at least 0.50 USDC… about £0.39"), £10 shows the USDC amount, the £ rate, its time and CoinGecko.
+10b. **Theme:** top bar (PC) or ☰ menu (phone): System / Light / Dark. The choice survives a reload with no white flash; System follows the phone's setting.
+10c. **Layout:** at full width the dashboard shows the pot on the left and turn order / history on the right; on the phone everything is one column with no sideways scrolling.
 11. **Tap an amount** (the big ₦ pot): a popover shows "₦X = Y USDC × ₦Z per USDC", the rate time, the `/simple/price` endpoint and fetch time, and the CoinGecko link.
 12. **Where this data comes from** (bottom of the dashboard): every CoinGecko call with params, fetch time and a 12-character response hash.
 13. **Value page:** chart windows 3M / 1Y / 3Y / All; **Peg check on Solana** (cNGN vs ₦1, DEX prices, labelled mainnet) and **cNGN liquidity on Solana** (pool list + total). Every card has "Data provided by CoinGecko".
