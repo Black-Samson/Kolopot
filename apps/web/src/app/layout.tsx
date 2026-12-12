@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Lexend, Source_Sans_3 } from "next/font/google";
 import { GeistMono } from "geist/font/mono";
 
+import { THEME_SCRIPT } from "@/components/kolopot/theme-script";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -31,19 +32,22 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  // Same as --background in globals.css (light / dark).
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf6f1" },
-    { media: "(prefers-color-scheme: dark)", color: "#120f0c" },
-  ],
+  // theme-color is set in <head> below and kept in step with the chosen theme.
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      // data-theme is set by THEME_SCRIPT before React hydrates.
+      suppressHydrationWarning
       className={`${sourceSans.variable} ${lexend.variable} ${GeistMono.variable} h-full`}
     >
+      <head>
+        {/* Same as --background in globals.css (light). The script switches it for dark. */}
+        <meta name="theme-color" content="#faf6f1" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans">
         {children}
         {/* One Toaster for the whole app — call toast() from any client component */}

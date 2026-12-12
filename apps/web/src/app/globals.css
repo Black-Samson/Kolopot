@@ -1,8 +1,11 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-/* Dark mode follows the phone's system setting (Telegram's browser does too). */
-@custom-variant dark (@media (prefers-color-scheme: dark));
+/*
+  Light or dark comes from <html data-theme>, set before first paint by the script in the root
+  layout: the visitor's choice (System / Light / Dark), or the phone's setting by default.
+*/
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
   Kolopot design tokens (design pass, Prompt 10).
@@ -48,31 +51,43 @@
   --chart-2: oklch(0.7 0.15 70);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.17 0.008 60);    /* warm near-black */
-    --foreground: oklch(0.96 0.008 85);
-    --card: oklch(0.22 0.01 60);           /* raised */
-    --card-foreground: oklch(0.96 0.008 85);
-    --popover: oklch(0.22 0.01 60);
-    --popover-foreground: oklch(0.96 0.008 85);
-    --primary: oklch(0.74 0.13 162);
-    --primary-foreground: oklch(0.18 0.02 165);
-    --secondary: oklch(0.27 0.01 60);
-    --secondary-foreground: oklch(0.96 0.008 85);
-    --muted: oklch(0.27 0.01 60);
-    --muted-foreground: oklch(0.72 0.015 70);
-    --accent: oklch(0.82 0.13 78);
-    --accent-foreground: oklch(0.22 0.04 60);
-    --destructive: oklch(0.68 0.18 25);
-    --success: oklch(0.74 0.15 150);
-    --warning: oklch(0.8 0.14 75);
-    --warning-foreground: oklch(0.22 0.05 55);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.74 0.13 162);
-    --chart-1: oklch(0.74 0.13 162);
-    --chart-2: oklch(0.8 0.14 75);
+:root[data-theme="dark"] {
+  --background: oklch(0.17 0.008 60);    /* warm near-black */
+  --foreground: oklch(0.96 0.008 85);
+  --card: oklch(0.22 0.01 60);           /* raised */
+  --card-foreground: oklch(0.96 0.008 85);
+  --popover: oklch(0.22 0.01 60);
+  --popover-foreground: oklch(0.96 0.008 85);
+  --primary: oklch(0.74 0.13 162);
+  --primary-foreground: oklch(0.18 0.02 165);
+  --secondary: oklch(0.27 0.01 60);
+  --secondary-foreground: oklch(0.96 0.008 85);
+  --muted: oklch(0.27 0.01 60);
+  --muted-foreground: oklch(0.72 0.015 70);
+  --accent: oklch(0.82 0.13 78);
+  --accent-foreground: oklch(0.22 0.04 60);
+  --destructive: oklch(0.68 0.18 25);
+  --success: oklch(0.74 0.15 150);
+  --warning: oklch(0.8 0.14 75);
+  --warning-foreground: oklch(0.22 0.05 55);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.74 0.13 162);
+  --chart-1: oklch(0.74 0.13 162);
+  --chart-2: oklch(0.8 0.14 75);
+}
+
+/* Side padding for page content and the header: clears the iPhone notch in landscape. */
+@utility page-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+  @media (width >= 40rem) {
+    padding-left: max(1.5rem, env(safe-area-inset-left));
+    padding-right: max(1.5rem, env(safe-area-inset-right));
+  }
+  @media (width >= 64rem) {
+    padding-left: 2rem;
+    padding-right: 2rem;
   }
 }
 
@@ -113,13 +128,22 @@
 
 @layer base {
   :root {
-    color-scheme: light dark;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
   }
   * {
     @apply border-border outline-ring/50;
   }
   body {
     @apply bg-background text-foreground antialiased;
+    overflow-x: clip;
+  }
+  /* In-page links (/#how) land below the sticky header. */
+  :target,
+  [id] {
+    scroll-margin-top: 5.5rem;
   }
   h1,
   h2,
