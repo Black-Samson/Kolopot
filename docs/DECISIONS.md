@@ -163,3 +163,12 @@ Latest stable Anchor is 1.2.2 (pinned with Solana CLI 4.1.2 in Anchor.toml). Its
   - Naira: "every amount… live CoinGecko rate" → "amounts… latest CoinGecko rate" (cached up to 60 s; a few messages, e.g. the faucet, show USDC only), plus "the official exchange rate, not the street (P2P) rate".
   - "What do I need?": /faucet needs a linked wallet first (/start), gives 100 test USDC once per 24 h, and adds test SOL only when the wallet has under 0.02 SOL.
   - "Does it cost anything?" (the draft was cut off): Kolopot adds no fee of its own (payout = share × members; no extra transfer in any transaction we build); Solana network fees and account rent apply, paid in test SOL on devnet.
+
+## 2026-12-12 — Web parity without touching the program
+- **Web create:** the server builds `create_circle` with a random circle id and returns an HMAC ticket binding circle, admin, mint, settings, goal and privacy. Confirm accepts only a matching ticket, a `CircleCreated` event and the account on-chain. The `circles` table (chat mapping) is unchanged; web circles live in `circle_profiles` (migration 0004), and `/attach` adds the chat mapping later after checking on-chain that the linked wallet is the circle's admin.
+- **Web faucet:** wallets without Telegram sign a message (ed25519, verified server-side); at most 5 wallets per network address per 24 h, stored as salted hashes, never raw IPs. Same per-wallet 24 h limit as `/faucet`.
+- **cNGN:** a devnet test mint (6 decimals, 1 cNGN = ₦1 face value). Peg and liquidity come from CoinGecko for the **real** mainnet cNGN and are labelled as mainnet market data. cNGN circles are web-first; the bot handles them through the same core code.
+- **Display currencies:** only ones CoinGecko's `/simple/supported_vs_currencies` lists (₦, R, $, £, €). GHS and KES aren't supported, so they aren't offered.
+- **Private circles:** redaction happens on the server (names and wallets never reach a non-member's browser). Members unlock by signing; we check membership on-chain and set a 24 h httpOnly cookie. Copy says plainly that payments stay public on Solana.
+- **On-time record:** computed only from program events. Round 1 starts at the `MemberJoined` that fills the circle, each later round at the previous `PaidOut`. On time = within one period. Only finished rounds count.
+- **Keyless CoinGecko:** with no key the app uses the public endpoint at 20 calls/min. The `/onchain` endpoints return 401 without a key, so those cards say "needs a CoinGecko API key" rather than showing anything else.
