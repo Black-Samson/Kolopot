@@ -10,6 +10,7 @@ import { Members, periodText, TestTokenNote } from "@/components/kolopot/members
 import { Money, NairaFirst, PegLine, RateNote, TokenProvider } from "@/components/kolopot/money";
 import { ActionBar, Notice, Panel } from "@/components/kolopot/page-shell";
 import { PaidTick } from "@/components/kolopot/paid-tick";
+import { PrivateNotice } from "@/components/kolopot/private-notice";
 import { Badge } from "@/components/ui/badge";
 import { WalletPanel } from "@/components/kolopot/wallet-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -57,6 +58,7 @@ export function JoinCircle({ botUsername }: { botUsername: string | null }) {
   return (
     <TokenProvider kind={data.token.kind}>
     <div className="flex flex-1 flex-col gap-4">
+      {data.isPrivate ? <PrivateNotice circle={address} redacted={data.redacted} onUnlocked={() => void refresh()} /> : null}
       {/* Pot card: what you get when it's your turn, ₦ big first, USDC under it. */}
       <Panel>
         <div className="flex items-center justify-between gap-3">

@@ -18,11 +18,14 @@ export async function Timeline({
   admin,
   names,
   token = "usdc",
+  labels = null,
 }: {
   address: string;
   admin: string;
   names: Map<string, string>;
   token?: TokenKindCode;
+  /** Private circle, viewer not a member: wallet → "Member N" (never show the wallet). */
+  labels?: Map<string, string> | null;
 }) {
   let history;
   try {
@@ -37,7 +40,8 @@ export async function Timeline({
   }
   if (history.entries.length === 0)
     return <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Nothing has happened yet.</p>;
-  const who = (w: string) => (names.get(w) ? `@${names.get(w)}` : shortWallet(w));
+  const who = (w: string) =>
+    labels ? (labels.get(w) ?? (w === admin ? w : "Someone")) : names.get(w) ? `@${names.get(w)}` : shortWallet(w);
 
   // Newest first overall: reverse the events inside a transaction too.
   const rows = history.entries.flatMap((entry) =>

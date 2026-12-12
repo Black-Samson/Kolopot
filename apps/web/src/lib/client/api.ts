@@ -63,6 +63,8 @@ export interface CirclePayload {
   name: string | null;
   goal: GoalJson | null;
   isPrivate: boolean;
+  /** Private circle and this viewer isn't a proven member: wallets read "Member N". */
+  redacted: boolean;
   /** Attached to a Telegram group. */
   hasChat: boolean;
   rate: RateJson | null;

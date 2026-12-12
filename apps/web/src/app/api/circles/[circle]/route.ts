@@ -2,12 +2,14 @@
 import { circlePayload } from "@/lib/server/circle-payload";
 import { fail, json, serverError } from "@/lib/server/http";
 import { parseKey, TxRefused } from "@/lib/server/tx";
+import { viewerFromCookieHeader } from "@/lib/server/viewer";
 
-export async function GET(_req: Request, ctx: RouteContext<"/api/circles/[circle]">): Promise<Response> {
+export async function GET(req: Request, ctx: RouteContext<"/api/circles/[circle]">): Promise<Response> {
   const { circle } = await ctx.params;
   try {
     parseKey(circle, "circle address");
-    const payload = await circlePayload(circle);
+    // Private circles: names and wallets only for a member who has proven their wallet.
+    const payload = await circlePayload(circle, viewerFromCookieHeader(circle, req.headers.get("cookie")));
     if (!payload) return fail(404, "We couldn't find this circle.");
     return json({ ok: true, ...payload });
   } catch (e) {

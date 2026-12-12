@@ -21,7 +21,10 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { shortWallet, type CircleJson, type PegJson, type RateJson, type TokenJson } from "@/lib/client/api";
-import { circlePayload } from "@/lib/server/circle-payload";
+import { cookies } from "next/headers";
+import { PrivateNotice } from "@/components/kolopot/private-notice";
+import { circlePayloadWithLabels } from "@/lib/server/circle-payload";
+import { verifyViewer, viewerCookieName } from "@/lib/server/viewer";
 import { parseKey, TxRefused } from "@/lib/server/tx";
 import { webUrl } from "@/lib/server/web-url";
 import { AutoRefresh } from "./auto-refresh";
@@ -36,8 +39,10 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
     if (e instanceof TxRefused) return <Notice tone="error">That link doesn&apos;t point to a circle.</Notice>;
     throw e;
   }
-  const data = await circlePayload(address);
-  if (!data) return <Notice tone="error">We couldn&apos;t find this circle.</Notice>;
+  const viewer = verifyViewer(address, (await cookies()).get(viewerCookieName(address))?.value);
+  const found = await circlePayloadWithLabels(address, viewer);
+  if (!found) return <Notice tone="error">We couldn&apos;t find this circle.</Notice>;
+  const { payload: data, labels } = found;
   const c = data.circle;
   const names = new Map(c.members.filter((m) => m.username).map((m) => [m.wallet, m.username!]));
 
@@ -46,6 +51,8 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
     <div className="flex flex-col gap-4">
       <AutoRefresh everyMs={20_000} />
       <Header name={data.name} circle={c} rate={data.rate} testToken={data.testToken} token={data.token} peg={data.peg} address={address} />
+
+      {data.isPrivate ? <PrivateNotice circle={address} redacted={data.redacted} /> : null}
 
       <GoalProgress goal={data.goal} circle={c} />
 
@@ -68,7 +75,7 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
       <section id="history" className="flex scroll-mt-4 flex-col gap-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Latest activity</h2>
         <Suspense fallback={<TimelineSkeleton />}>
-          <Timeline address={address} admin={c.admin} names={names} token={data.token.kind} />
+          <Timeline address={address} admin={c.admin} names={names} token={data.token.kind} labels={labels} />
         </Suspense>
       </section>
 

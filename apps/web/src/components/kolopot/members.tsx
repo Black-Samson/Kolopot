@@ -6,6 +6,10 @@ import { cn } from "@/lib/utils";
 
 /** Two letters for the avatar: from the Telegram name, else the wallet. */
 export function initials(username: string | null | undefined, wallet: string): string {
+  // Private circles show "Member 3" instead of a wallet: use "M3".
+  const hidden = /^Member (\d+)$/.exec(wallet);
+  if (hidden && !username) return `M${hidden[1]}`;
+  if (wallet === "Organiser" && !username) return "OR";
   const src = (username ?? wallet).replace(/[^A-Za-z0-9]/g, "");
   return src.slice(0, 2).toUpperCase() || "?";
 }

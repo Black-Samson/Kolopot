@@ -11,6 +11,7 @@ import { Members, TestTokenNote } from "@/components/kolopot/members";
 import { NairaFirst, PayAmountNote, payLabel, PegLine, RateNote, TokenProvider } from "@/components/kolopot/money";
 import { ActionBar, Notice, Panel } from "@/components/kolopot/page-shell";
 import { PaidTick } from "@/components/kolopot/paid-tick";
+import { PrivateNotice } from "@/components/kolopot/private-notice";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { SolanaPayQr, useSolanaPayRequest } from "@/components/kolopot/solana-pay-qr";
@@ -119,6 +120,7 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
   return (
     <TokenProvider kind={data.token.kind}>
     <div className="flex flex-1 flex-col gap-4">
+      {data.isPrivate ? <PrivateNotice circle={address} redacted={data.redacted} onUnlocked={() => void refresh()} /> : null}
       {/* Pot card: ₦ big first, the exact USDC under it. */}
       <Panel>
         <div className="flex items-center justify-between gap-3">
@@ -209,7 +211,11 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
         <>
           <WalletPanel />
           {publicKey && !mine ? (
-            <Notice tone="error">This wallet isn&apos;t in the circle. Switch to the wallet you joined with.</Notice>
+            data.redacted ? (
+              <Notice>This is a private circle. Tap &quot;I&apos;m a member: show details&quot; above to pay from this page.</Notice>
+            ) : (
+              <Notice tone="error">This wallet isn&apos;t in the circle. Switch to the wallet you joined with.</Notice>
+            )
           ) : null}
           {mine?.paid ? (
             <Notice tone="success">

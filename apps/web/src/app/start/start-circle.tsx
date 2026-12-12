@@ -28,6 +28,7 @@ export function StartCircle({ botUsername, cngnEnabled }: { botUsername: string 
   const [form, setForm] = useState<FormSettings | null>(null);
   const [goal, setGoal] = useState<GoalValue | undefined>();
   const [busy, setBusy] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(false);
   const [created, setCreated] = useState<Created | null>(null);
   const onFormChange = useCallback((v: FormSettings | null) => setForm(v), []);
   const onGoalChange = useCallback((v: GoalValue | undefined) => setGoal(v), []);
@@ -40,7 +41,7 @@ export function StartCircle({ botUsername, cngnEnabled }: { botUsername: string 
     const run = async () => {
       let ticket = "";
       const { signature } = await send(async (account) => {
-        const built = await api<BuiltTxJson & { ticket: string }>("/api/web/circles/build", { account, settings, goal, token });
+        const built = await api<BuiltTxJson & { ticket: string }>("/api/web/circles/build", { account, settings, goal, token, isPrivate });
         ticket = built.ticket;
         return built;
       });
@@ -104,6 +105,22 @@ export function StartCircle({ botUsername, cngnEnabled }: { botUsername: string 
       <FaucetPanel />
       <CircleForm onChange={onFormChange} cngnEnabled={cngnEnabled} />
       <GoalFields onChange={onGoalChange} />
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-5 shadow-xs">
+        <input
+          type="checkbox"
+          className="mt-1 size-5 shrink-0 accent-primary"
+          checked={isPrivate}
+          onChange={(e) => setIsPrivate(e.target.checked)}
+        />
+        <span className="flex flex-col gap-1">
+          <span className="font-semibold">Private circle</span>
+          <span className="text-sm leading-relaxed text-muted-foreground">
+            The circle&apos;s page shows &quot;Member 1, 2…&quot; to anyone outside it; members see names after a quick
+            wallet check. Payments are still public on Solana, so anyone with the circle&apos;s address can look up its
+            wallets. True on-chain privacy is on our roadmap.
+          </span>
+        </span>
+      </label>
       <p className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
         <span>
