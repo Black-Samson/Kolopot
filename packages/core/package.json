@@ -17,7 +17,8 @@
     "smoke": "tsx --env-file=../../.env scripts/smoke.ts",
     "check-coingecko": "tsx --env-file=../../.env scripts/check-coingecko.ts",
     "check-supabase": "tsx --env-file=../../.env scripts/check-supabase.ts",
-    "faucet:setup": "tsx --env-file=../../.env scripts/faucet-setup.ts"
+    "faucet:setup": "tsx --env-file=../../.env scripts/faucet-setup.ts",
+    "cngn:setup": "tsx --env-file=../../.env scripts/cngn-setup.ts"
   },
   "devDependencies": {
     "@types/bn.js": "^5.2.0",

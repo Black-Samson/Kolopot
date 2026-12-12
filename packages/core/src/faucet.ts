@@ -36,6 +36,8 @@ export const DEVNET_GENESIS_HASH = "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG
 /** Mainnet USDC. Refused outright, whatever else is configured. */
 export const MAINNET_USDC_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
 export const FAUCET_AMOUNT = 100_000_000n; // 100 test USDC (6 decimals)
+/** ₦150,000 of devnet test cNGN (6 decimals), sent with the test USDC when cNGN is set up. */
+export const FAUCET_CNGN_AMOUNT = 150_000_000_000n;
 export const FAUCET_COOLDOWN_SECONDS = 24 * 60 * 60;
 /** Wallets with less SOL than this also get SOL_TOP_UP, so they can pay fees. */
 export const SOL_TOP_UP_BELOW = 0.02 * LAMPORTS_PER_SOL;
@@ -121,7 +123,7 @@ class FaucetDisabled extends Error {}
 export type FaucetFailure = "disabled" | "invalid_wallet" | "not_linked" | "cooldown" | "faucet_empty";
 
 export type FaucetResult =
-  | { ok: true; signature: string; amount: bigint; mint: string; solTopUpLamports: number }
+  | { ok: true; signature: string; amount: bigint; mint: string; solTopUpLamports: number; cngnAmount: bigint }
   | { ok: false; reason: FaucetFailure; message: string; nextClaimAt?: Date };
 
 export interface FaucetDeps {
@@ -211,12 +213,28 @@ export async function requestTestUsdc(wallet: string, deps: FaucetDeps = {}): Pr
       createAssociatedTokenAccountIdempotentInstruction(authority.publicKey, ata, owner, mint),
       createMintToInstruction(mint, ata, authority.publicKey, FAUCET_AMOUNT),
     );
+    // Test cNGN too, if this deployment has it and the faucet key controls it.
+    let cngnAmount = 0n;
+    const cngn = config.solana.testCngnMint;
+    if (cngn) {
+      const info = await getMint(connection, cngn).catch(() => null);
+      if (info?.mintAuthority?.equals(authority.publicKey) && info.decimals === 6) {
+        const cngnAta = getAssociatedTokenAddressSync(cngn, owner, true);
+        tx.add(
+          createAssociatedTokenAccountIdempotentInstruction(authority.publicKey, cngnAta, owner, cngn),
+          createMintToInstruction(cngn, cngnAta, authority.publicKey, FAUCET_CNGN_AMOUNT),
+        );
+        cngnAmount = FAUCET_CNGN_AMOUNT;
+      } else {
+        log("faucet: test cNGN skipped (faucet key isn't its mint authority, or it doesn't have 6 decimals)");
+      }
+    }
     const solTopUpLamports = (await connection.getBalance(owner)) < SOL_TOP_UP_BELOW ? SOL_TOP_UP : 0;
     if (solTopUpLamports) {
       tx.add(SystemProgram.transfer({ fromPubkey: authority.publicKey, toPubkey: owner, lamports: solTopUpLamports }));
     }
     const signature = await sendAndConfirmTransaction(connection, tx, [authority], { commitment: "confirmed" });
-    return { ok: true, signature, amount: FAUCET_AMOUNT, mint: mint.toBase58(), solTopUpLamports };
+    return { ok: true, signature, amount: FAUCET_AMOUNT, mint: mint.toBase58(), solTopUpLamports, cngnAmount };
   } catch (e) {
     // Minting failed: give the claim back so they can retry.
     await claims.release(wallet).catch(() => undefined);

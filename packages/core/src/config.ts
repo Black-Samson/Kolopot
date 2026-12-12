@@ -53,6 +53,9 @@ const EnvSchema = z.object({
   NEXT_PUBLIC_SOLANA_CLUSTER: optional(z.enum(["devnet", "testnet", "mainnet-beta"])),
   // Devnet test-USDC mint (6 decimals) that the faucet mints from. New circles use it when set.
   NEXT_PUBLIC_TEST_USDC_MINT: optional(publicKey),
+  // Devnet "test cNGN" mint (6 decimals, same faucet key as its authority). Optional: when
+  // set, the website offers "Save in naira (cNGN)". On mainnet this would be the real cNGN.
+  NEXT_PUBLIC_TEST_CNGN_MINT: optional(publicKey),
   // Secret key of the test mint's mint authority (base58, or a JSON byte array). Server only.
   FAUCET_SECRET_KEY: optional(z.string().min(32)),
 
@@ -78,6 +81,8 @@ export interface CoreConfig {
     cluster: "devnet" | "testnet" | "mainnet-beta" | null;
     /** Devnet test-USDC mint, or null. */
     testUsdcMint: PublicKey | null;
+    /** Devnet test-cNGN mint, or null (then naira circles aren't offered). */
+    testCngnMint: PublicKey | null;
   };
   /** Devnet faucet signer. null unless FAUCET_SECRET_KEY is set. Never log it. */
   faucet: { secretKey: string } | null;
@@ -112,6 +117,7 @@ export function parseConfig(env: Record<string, string | undefined>): CoreConfig
       // Validated by the enum above; optional() only widens the inferred type.
       cluster: (e.NEXT_PUBLIC_SOLANA_CLUSTER as CoreConfig["solana"]["cluster"] | undefined) ?? null,
       testUsdcMint: e.NEXT_PUBLIC_TEST_USDC_MINT ? new PublicKey(e.NEXT_PUBLIC_TEST_USDC_MINT) : null,
+      testCngnMint: e.NEXT_PUBLIC_TEST_CNGN_MINT ? new PublicKey(e.NEXT_PUBLIC_TEST_CNGN_MINT) : null,
     },
     faucet: e.FAUCET_SECRET_KEY ? { secretKey: e.FAUCET_SECRET_KEY } : null,
     coingecko: {

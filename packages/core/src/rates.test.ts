@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryStore } from "./cache";
 import type { CoinGeckoClient } from "./coingecko";
-import { getLiveRates, getUsdcFiatRates, getUsdcNgnHistory, toHistoryPoints } from "./rates";
+import { getCngnPeg, getLiveRates, getUsdcFiatRates, getUsdcNgnHistory, toHistoryPoints } from "./rates";
 
 const fakeClient = (body: unknown) => {
   const get = vi.fn(async () => body);
@@ -101,5 +101,20 @@ describe("getUsdcNgnHistory", () => {
 describe("toHistoryPoints", () => {
   it("drops non-positive prices", () => {
     expect(toHistoryPoints([[0, 0], [1, -5], [2, 3]]).map((p) => p.ngnPerUsdc)).toEqual([3]);
+  });
+});
+
+describe("getCngnPeg", () => {
+  it("reports cNGN's ₦ price and how far it is from ₦1", async () => {
+    const { client, get } = fakeClient({ "compliant-naira": { ngn: 0.912486, usd: 0.00066684, last_updated_at: 1_797_037_434 } });
+    const r = await getCngnPeg({ client, cache: cache() });
+    expect(get).toHaveBeenCalledWith("/simple/price", { ids: "compliant-naira", vs_currencies: "ngn,usd", include_last_updated_at: true });
+    expect(r.ngnPerCngn).toBe(0.912486);
+    expect(r.deviationPct).toBeCloseTo(-8.7514, 3);
+  });
+
+  it("throws rather than assume the peg when data is missing", async () => {
+    const { client } = fakeClient({});
+    await expect(getCngnPeg({ client, cache: cache() })).rejects.toThrow(/missing or malformed/);
   });
 });

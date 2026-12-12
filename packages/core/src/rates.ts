@@ -255,3 +255,44 @@ export async function getLatestP2pRate(): Promise<P2pRate | null> {
   if (buy === null && sell === null) return null;
   return { source: row.data.source, buy, sell, observedAt: new Date(row.data.observed_at), kind: "p2p-manual" };
 }
+
+// ---------- cNGN peg ----------
+
+export interface CngnPeg extends RateMeta {
+  /** 1 cNGN in naira (₦1 if perfectly on peg). */
+  ngnPerCngn: number;
+  usdPerCngn: number;
+  lastUpdatedAt: Date;
+  /** (price − 1) × 100: negative = below ₦1. */
+  deviationPct: number;
+  endpoint: { path: string; params: Record<string, string | boolean> };
+}
+
+const CNGN_PARAMS = { ids: "compliant-naira", vs_currencies: "ngn,usd", include_last_updated_at: true } as const;
+const CngnPrice = z.object({
+  "compliant-naira": z.object({ ngn: z.number().positive(), usd: z.number().positive(), last_updated_at: z.number().int().positive() }),
+});
+
+/** cNGN's market price (CoinGecko coin id `compliant-naira`). Cached 60 s. Throws if missing. */
+export async function getCngnPeg(deps: RatesDeps = {}): Promise<CngnPeg> {
+  const client = deps.client ?? getCoinGeckoClient();
+  const entry = await cached(
+    "simple_price:compliant-naira:ngn,usd",
+    LIVE_RATES_TTL_MS,
+    async () => {
+      const parsed = CngnPrice.safeParse(await client.get<unknown>("/simple/price", { ...CNGN_PARAMS }));
+      if (!parsed.success) throw new Error("CoinGecko cNGN price was missing or malformed");
+      return parsed.data;
+    },
+    deps.cache,
+  );
+  const c = entry.payload["compliant-naira"];
+  return {
+    ...meta(entry.fetchedAt),
+    ngnPerCngn: c.ngn,
+    usdPerCngn: c.usd,
+    lastUpdatedAt: new Date(c.last_updated_at * 1000),
+    deviationPct: (c.ngn - 1) * 100,
+    endpoint: { path: "/simple/price", params: { ...CNGN_PARAMS } },
+  };
+}

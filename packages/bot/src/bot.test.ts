@@ -78,7 +78,7 @@ function setup(s: Setup = {}) {
     faucetEnabled: () => s.faucet ?? false,
     requestTestUsdc: async (wallet) => {
       faucetCalls.push(wallet);
-      return s.faucetResult ?? { ok: true, signature: "SIG", amount: 100_000_000n, mint: "M", solTopUpLamports: 0 };
+      return s.faucetResult ?? { ok: true, signature: "SIG", amount: 100_000_000n, mint: "M", solTopUpLamports: 0, cngnAmount: 0n };
     },
     explorerTxUrl: (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`,
     getCircleProfile: async () => s.profile ?? null,

@@ -15,3 +15,4 @@ export * from "./reminders";
 export * from "./txlog";
 export * from "./faucet";
 export * from "./profiles";
+export * from "./tokens";
