@@ -1,6 +1,6 @@
 // Web links the bot hands out, signed /newcircle links, and parsing of /newcircle arguments.
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { MAX_MEMBERS, MIN_MEMBERS, parseUsdc } from "@kolopot/core";
+import { MAX_MEMBERS, MIN_CONTRIBUTION_USDC, MIN_MEMBERS, parseUsdc } from "@kolopot/core";
 import { PublicKey } from "@solana/web3.js";
 import { MONTH_SECONDS, WEEK_SECONDS } from "./messages";
 export { phantomBrowseLink } from "./phantom";
@@ -68,14 +68,14 @@ const isWallet = (wallet: string) => {
 
 /**
  * Plain-English problem with these settings, or null if they're fine. Same rules as the typed
- * /newcircle: name 1-32 characters, 0.01 to 1,000,000 USDC in whole cents, 2-20 members,
+ * /newcircle: name 1-32 characters, 0.50 to 1,000,000 USDC in whole cents, 2-20 members,
  * weekly or monthly.
  */
 export function validateCircleSettings(s: CircleSettings): string | null {
   const name = s.name.trim();
   if (!name) return "Give the circle a name.";
   if (name.length > MAX_NAME_LENGTH) return `The name can be at most ${MAX_NAME_LENGTH} characters.`;
-  if (s.amount < 10_000n) return "The amount must be at least 0.01 USDC.";
+  if (s.amount < MIN_CONTRIBUTION_USDC) return "Each person needs to pay at least 0.50 USDC per round.";
   if (s.amount > MAX_AMOUNT_USDC) return "That amount is too large.";
   if (s.amount % 10_000n !== 0n) return "Use at most 2 decimal places for the USDC amount.";
   if (!Number.isInteger(s.members) || s.members < MIN_MEMBERS || s.members > MAX_MEMBERS) {
@@ -227,7 +227,7 @@ export function parseNewCircleArgs(raw: string): { ok: true; value: NewCircleArg
     return { ok: false, problem: `"${amountWord}" isn't an amount. Use a number like 10 or 12.50.` };
   }
   if (/\.\d{3,}$/.test(amountWord)) return { ok: false, problem: "Use at most 2 decimal places for the amount." };
-  if (amount <= 0n) return { ok: false, problem: "The amount must be more than 0." };
+  if (amount < MIN_CONTRIBUTION_USDC) return { ok: false, problem: "Each person needs to pay at least 0.50 USDC per round." };
   if (amount > MAX_AMOUNT_USDC) return { ok: false, problem: "That amount is too large." };
 
   if (!/^\d+$/.test(membersWord)) return { ok: false, problem: `"${membersWord}" isn't a number of members.` };

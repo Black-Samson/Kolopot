@@ -101,6 +101,13 @@ export function ngnToUsdcBase(naira: number, ngnPerUsdc: number): bigint | null 
 }
 
 /** Parse a typed naira amount ("10,000", "₦10000.50"). null if it isn't a positive number. */
+/**
+ * Smallest share per person per round: 0.50 USDC. Below that a circle isn't worth the network
+ * fees and the pot is too small to matter. Naira (cNGN) circles: whole naira, at least ₦500.
+ */
+export const MIN_CONTRIBUTION_USDC = 500_000n;
+export const MIN_CONTRIBUTION_CNGN_NAIRA = 500;
+
 export function parseNgn(input: string): number | null {
   const s = input.trim().replace(/[₦,\s]/g, "");
   if (!/^\d+(\.\d{0,2})?$/.test(s)) return null;

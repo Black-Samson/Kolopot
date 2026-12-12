@@ -4,6 +4,8 @@ import {
   buildCreateCircleTx,
   defaultCircleMint,
   formatNgn,
+  MIN_CONTRIBUTION_CNGN_NAIRA,
+  MIN_CONTRIBUTION_USDC,
   getConfig,
   GoalInput,
   normaliseGoal,
@@ -29,13 +31,13 @@ export const WebCreateBody = z.object({
   token: z.enum(["usdc", "cngn"]).optional(),
 });
 
-/** Naira circles: whole naira, ₦100 to ₦100,000,000 per person per round (cNGN has 6 decimals). */
-export const CNGN_MIN = 100n * 1_000_000n;
+/** Naira circles: whole naira, ₦500 to ₦100,000,000 per person per round (cNGN has 6 decimals). */
+export const CNGN_MIN = BigInt(MIN_CONTRIBUTION_CNGN_NAIRA) * 1_000_000n;
 export const CNGN_MAX = 100_000_000n * 1_000_000n;
 
 function cngnAmountProblem(amount: bigint): string | null {
   if (amount % 1_000_000n !== 0n) return "Use whole naira for a naira circle.";
-  if (amount < CNGN_MIN) return `The amount must be at least ${formatNgn(100)}.`;
+  if (amount < CNGN_MIN) return `Each person needs to pay at least ${formatNgn(MIN_CONTRIBUTION_CNGN_NAIRA)} per round.`;
   if (amount > CNGN_MAX) return "That amount is too large.";
   return null;
 }
@@ -96,7 +98,7 @@ export async function buildWebCreate(
   // Name, seats and period use the same rules as the bot. The amount rules depend on the token.
   const problem =
     token === "cngn"
-      ? (validateCircleSettings({ ...settings, amount: 10_000n }) ?? cngnAmountProblem(settings.amount))
+      ? (validateCircleSettings({ ...settings, amount: MIN_CONTRIBUTION_USDC }) ?? cngnAmountProblem(settings.amount))
       : validateCircleSettings(settings);
   if (problem) throw new TxRefused(problem, "invalid_settings");
   const cngnMint = getConfig().solana.testCngnMint;
