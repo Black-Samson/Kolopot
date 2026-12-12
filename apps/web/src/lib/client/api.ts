@@ -73,7 +73,15 @@ export interface BuiltTxJson {
   circle?: string;
 }
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    /** The error response body, for callers that need more than the message. */
+    readonly data: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+}
 
 /** fetch + JSON; throws ApiError with the server's plain-English message on failure. */
 export async function api<T>(path: string, body?: unknown): Promise<T> {
@@ -88,7 +96,9 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
     throw new ApiError("Couldn't reach Kolopot. Check your internet connection and try again.");
   }
   const data = (await res.json().catch(() => null)) as (T & { ok?: boolean; message?: string }) | null;
-  if (!res.ok || !data || data.ok === false) throw new ApiError(data?.message ?? "Something went wrong. Please try again.");
+  if (!res.ok || !data || data.ok === false) {
+    throw new ApiError(data?.message ?? "Something went wrong. Please try again.", (data ?? {}) as Record<string, unknown>);
+  }
   return data;
 }
 

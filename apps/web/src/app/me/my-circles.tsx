@@ -3,6 +3,7 @@
 import { useWallet } from "@solana/wallet-adapter-react";
 import { ChevronRight, Loader2, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { FaucetPanel } from "@/components/kolopot/faucet-panel";
 import { Notice } from "@/components/kolopot/page-shell";
 import { WalletPanel } from "@/components/kolopot/wallet-panel";
 import { Badge } from "@/components/ui/badge";
@@ -110,6 +111,7 @@ export function MyCircles() {
       <a href="/start" className={buttonVariants({ size: "lg", variant: current?.rows?.length ? "outline" : "default" })}>
         <Plus aria-hidden /> Start a new circle
       </a>
+      <FaucetPanel />
     </div>
   );
 }

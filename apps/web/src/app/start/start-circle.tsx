@@ -4,6 +4,7 @@ import { useWallet } from "@solana/wallet-adapter-react";
 import { LayoutDashboard, Loader2, Send, ShieldCheck, UserPlus } from "lucide-react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { FaucetPanel } from "@/components/kolopot/faucet-panel";
 import { InviteCard } from "@/components/kolopot/invite-card";
 import { ActionBar, Notice } from "@/components/kolopot/page-shell";
 import { PaidTick } from "@/components/kolopot/paid-tick";
@@ -99,6 +100,7 @@ export function StartCircle({ botUsername }: { botUsername: string | null }) {
     <div className="flex flex-1 flex-col gap-4">
       {/* Wallet first: on a phone, opening the page in Phantom reloads it, so do that before typing. */}
       <WalletPanel />
+      <FaucetPanel />
       <CircleForm onChange={onFormChange} />
       <GoalFields onChange={onGoalChange} />
       <p className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
