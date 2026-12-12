@@ -17,3 +17,4 @@ export * from "./faucet";
 export * from "./profiles";
 export * from "./tokens";
 export * from "./onchain";
+export * from "./reliability";
