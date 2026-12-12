@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { shortWallet, type CircleJson, type PegJson, type RateJson, type TokenJson } from "@/lib/client/api";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { PrivateNotice } from "@/components/kolopot/private-notice";
 import { circlePayloadWithLabels } from "@/lib/server/circle-payload";
@@ -40,6 +41,8 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
     if (e instanceof TxRefused) return <Notice tone="error">That link doesn&apos;t point to a circle.</Notice>;
     throw e;
   }
+  // Request-time data (cookie + current time for its expiry), never prerendered.
+  await io();
   const viewer = verifyViewer(address, (await cookies()).get(viewerCookieName(address))?.value);
   const found = await circlePayloadWithLabels(address, viewer);
   if (!found) return <Notice tone="error">We couldn&apos;t find this circle.</Notice>;
