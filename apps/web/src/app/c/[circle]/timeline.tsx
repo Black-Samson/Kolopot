@@ -1,5 +1,9 @@
 import { CheckCircle2, ExternalLink, HandCoins, Lock, PartyPopper, Sparkles, UserPlus, type LucideIcon } from "lucide-react";
 import { explorerTxUrl, formatTokenAmount, getCircleHistory, type KolopotEvent, type TokenKindCode } from "@kolopot/core";
+import { cache } from "react";
+
+/** One history read per request, shared by the timeline and the on-time record. */
+export const circleHistory = cache((address: string) => getCircleHistory(address, { maxTransactions: 200 }));
 import { shortWallet } from "@/lib/client/api";
 import { log } from "@/lib/server/telegram";
 
@@ -29,7 +33,7 @@ export async function Timeline({
 }) {
   let history;
   try {
-    history = await getCircleHistory(address, { maxTransactions: 200 });
+    history = await circleHistory(address);
   } catch (e) {
     log(`timeline for ${address}: ${e instanceof Error ? e.message : String(e)}`);
     return (

@@ -31,6 +31,7 @@ import { parseKey, TxRefused } from "@/lib/server/tx";
 import { webUrl } from "@/lib/server/web-url";
 import { AutoRefresh } from "./auto-refresh";
 import { DashboardMembers } from "./dashboard-members";
+import { OnTimeRecord } from "./on-time";
 import { Timeline, TimelineSkeleton } from "./timeline";
 
 export async function CircleDashboard({ params }: { params: Promise<{ circle: string }> }) {
@@ -74,6 +75,13 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
       <section id="members" className="flex scroll-mt-4 flex-col gap-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Turn order</h2>
         <DashboardMembers circle={c} />
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold text-muted-foreground">On-time record</h2>
+        <Suspense fallback={<TimelineSkeleton />}>
+          <OnTimeRecord address={address} periodSeconds={c.periodSeconds} names={names} labels={labels} />
+        </Suspense>
       </section>
 
       <section id="history" className="flex scroll-mt-4 flex-col gap-2">
