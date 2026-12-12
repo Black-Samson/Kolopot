@@ -8,7 +8,7 @@ export const metadata = { title: "Circle · Kolopot" };
 // no wallet needed. The params are request data, so everything streams inside Suspense.
 export default function CirclePage({ params }: PageProps<"/c/[circle]">) {
   return (
-    <PageShell>
+    <PageShell width="wide">
       <Suspense fallback={<DashboardSkeleton />}>
         <CircleDashboard params={params} />
       </Suspense>
