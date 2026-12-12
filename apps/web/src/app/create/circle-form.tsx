@@ -10,8 +10,8 @@ import {
   usdcToNgn,
   type FiatCode,
 } from "@kolopot/core/format";
-import { Minus, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Loader2, Minus, Plus } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { RateNote } from "@/components/kolopot/money";
 import { Notice } from "@/components/kolopot/page-shell";
 import { Button } from "@/components/ui/button";
@@ -56,7 +56,8 @@ function parseFiat(text: string): number | null {
   return n > 0 ? n : null;
 }
 
-const EXAMPLE: Record<FiatCode, string> = { ngn: "10,000", zar: "150", usd: "7.50", gbp: "6", eur: "7" };
+/** Placeholder and "like …" example per input currency (the parser ignores the symbols). */
+const EXAMPLE: Record<FiatCode, string> = { ngn: "10,000", zar: "R100", usd: "$5.00", gbp: "£5", eur: "€5" };
 
 /** A fiat amount as typing text: whole numbers for ₦, 2 decimals otherwise. */
 const asText = (v: number, code: FiatCode) => (code === "ngn" ? String(Math.round(v)) : v.toFixed(2));
@@ -70,7 +71,7 @@ function Segmented<T extends string | number>({
 }: {
   label: string;
   value: T;
-  options: { value: T; label: string; disabled?: boolean }[];
+  options: { value: T; label: ReactNode; disabled?: boolean }[];
   onPick: (v: T) => void;
 }) {
   return (
@@ -137,12 +138,16 @@ export function CircleForm({
   // fall back to ₦ (and the label says ₦), never a made-up rate.
   const perUsdc = (code: FiatCode): number | null =>
     rate ? (code === "ngn" ? rate.ngnPerUsdc : (rate.perUsdc?.[code] ?? null)) : null;
-  const fiat: FiatCode = perUsdc(want) !== null ? want : "ngn";
+  // While the rate loads, assume the chosen currency; once it's in, fall back to ₦ only if
+  // CoinGecko didn't return the chosen one.
+  const fiat: FiatCode = !rate || perUsdc(want) !== null ? want : "ngn";
   const fiatPer = perUsdc(fiat);
   const fiatInfo = CURRENCIES.find((c) => c.code === fiat)!;
   // Without a rate we can't convert honestly, so USDC is the only option for USDC circles.
   // A naira (cNGN) circle needs no rate: the amount IS naira.
-  const mode: "cngn" | "fiat" | "usdc" = cngn ? "cngn" : fiatPer !== null ? currency : "usdc";
+  // Without a rate (after it failed to load) only USDC is possible; while loading, keep the choice.
+  const rateLoading = !rateLoaded;
+  const mode: "cngn" | "fiat" | "usdc" = cngn ? "cngn" : fiatPer !== null || rateLoading ? currency : "usdc";
 
   // Read what was typed in the currency it was typed in.
   const typedPer = typed.code === "usdc" ? null : perUsdc(typed.code);
@@ -202,7 +207,7 @@ export function CircleForm({
       ? mode === "cngn"
         ? "Type a whole naira amount, like 10000."
         : mode === "usdc"
-          ? "Type an amount in USDC with at most 2 decimals, like 7.50."
+          ? "Type an amount in USDC with at most 2 decimals, like 5.00."
           : `Type an amount in ${fiatInfo.label.replace(/ \(.*\)/, "")}, like ${EXAMPLE[fiat]}.`
       : tooSmall
         ? mode === "cngn"
@@ -262,7 +267,17 @@ export function CircleForm({
               value={mode}
               onPick={switchCurrency}
               options={[
-                { value: "fiat", label: `${fiatInfo.symbol} ${fiat.toUpperCase()}`, disabled: fiatPer === null },
+                {
+                  value: "fiat",
+                  label: rateLoading ? (
+                    <>
+                      <Loader2 className="animate-spin" aria-hidden /> {fiatInfo.symbol} {fiat.toUpperCase()}
+                    </>
+                  ) : (
+                    `${fiatInfo.symbol} ${fiat.toUpperCase()}`
+                  ),
+                  disabled: !rateLoading && fiatPer === null,
+                },
                 { value: "usdc", label: "USDC" },
               ]}
             />
@@ -272,7 +287,7 @@ export function CircleForm({
             inputMode="decimal"
             className="h-14 font-heading text-2xl font-semibold tabular-nums"
             value={inputText}
-            placeholder={mode === "cngn" ? "10,000" : mode === "usdc" ? "7.50" : EXAMPLE[fiat]}
+            placeholder={mode === "cngn" ? "10,000" : mode === "usdc" ? "5.00" : EXAMPLE[fiat]}
             aria-invalid={amountProblem ? true : undefined}
             aria-describedby="amount-help"
             onChange={(e) => onType(e.target.value)}
@@ -302,9 +317,13 @@ export function CircleForm({
                 <RateNote rate={rate} currency={fiat} />
                 {fiat !== want ? <p>CoinGecko has no rate for your chosen currency right now, so this uses ₦.</p> : null}
               </div>
-            ) : rateLoaded ? (
+            ) : rateLoading ? (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Loader2 className="size-3 animate-spin" aria-hidden /> Getting today&apos;s rate from CoinGecko…
+              </p>
+            ) : (
               <Notice>The exchange rate is unavailable right now, so please enter the amount in USDC.</Notice>
-            ) : null}
+            )}
           </div>
         </div>
 
