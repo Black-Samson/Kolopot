@@ -1,6 +1,15 @@
 "use client";
 
-import { formatNgn, formatUsdc, ngnToUsdcBase, parseNgn, parseUsdc, usdcToNgn } from "@kolopot/core/format";
+import {
+  formatNgn,
+  formatUsdc,
+  MIN_CONTRIBUTION_CNGN_NAIRA,
+  MIN_CONTRIBUTION_USDC,
+  ngnToUsdcBase,
+  parseUsdc,
+  usdcToNgn,
+  type FiatCode,
+} from "@kolopot/core/format";
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { RateNote } from "@/components/kolopot/money";
@@ -9,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api, type RateJson } from "@/lib/client/api";
+import { CURRENCIES, fmt, useDisplayCurrency } from "@/lib/client/currency";
 
 export const WEEK = 7 * 24 * 3600;
 export const MONTH = 30 * 24 * 3600;
@@ -25,16 +35,31 @@ export interface FormSettings {
   token: "usdc" | "cngn";
 }
 
+const MAX_USDC = 1_000_000_000_000n; // 1,000,000 USDC
+
 function parseUsdcInput(text: string): bigint | null {
-  const t = text.trim().replace(/^\$/, "");
+  const t = text.trim().replace(/^\$/, "").replace(/,/g, "");
   if (!/^\d+(\.\d{0,2})?$/.test(t)) return null;
   try {
     const v = parseUsdc(t);
-    return v >= 10_000n ? v : null;
+    return v > 0n ? v : null;
   } catch {
     return null;
   }
 }
+
+/** "£1,250.50" / "R 150" / "10000" → 1250.5. Up to 2 decimals, more than 0. */
+function parseFiat(text: string): number | null {
+  const t = text.trim().replace(/[₦R$£€,\s]/g, "");
+  if (!/^\d+(\.\d{0,2})?$/.test(t)) return null;
+  const n = Number(t);
+  return n > 0 ? n : null;
+}
+
+const EXAMPLE: Record<FiatCode, string> = { ngn: "10,000", zar: "150", usd: "7.50", gbp: "6", eur: "7" };
+
+/** A fiat amount as typing text: whole numbers for ₦, 2 decimals otherwise. */
+const asText = (v: number, code: FiatCode) => (code === "ngn" ? String(Math.round(v)) : v.toFixed(2));
 
 /** Two or more options in a rounded track; the chosen one is solid green. */
 function Segmented<T extends string | number>({
@@ -83,8 +108,11 @@ export function CircleForm({
   const [rate, setRate] = useState<RateJson | null>(null);
   const [rateLoaded, setRateLoaded] = useState(false);
   const [name, setName] = useState("");
-  const [currency, setCurrency] = useState<"ngn" | "usdc">("ngn");
-  const [amountText, setAmountText] = useState("");
+  // Type in the header's display currency (₦ by default), or in USDC.
+  const [currency, setCurrency] = useState<"fiat" | "usdc">("fiat");
+  // What was typed, and in which currency, so changing the display currency converts it.
+  const [typed, setTyped] = useState<{ text: string; code: FiatCode | "usdc" }>({ text: "", code: "ngn" });
+  const want = useDisplayCurrency();
   const [members, setMembers] = useState(5);
   const [period, setPeriod] = useState(WEEK);
 
@@ -105,48 +133,88 @@ export function CircleForm({
   }, []);
 
   const cngn = cngnEnabled && saveIn === "cngn";
-  // Without a rate we can't convert naira honestly, so USDC is the only option for USDC circles.
+  // 1 USDC in each currency CoinGecko gave us. If it has no rate for the chosen currency we
+  // fall back to ₦ (and the label says ₦), never a made-up rate.
+  const perUsdc = (code: FiatCode): number | null =>
+    rate ? (code === "ngn" ? rate.ngnPerUsdc : (rate.perUsdc?.[code] ?? null)) : null;
+  const fiat: FiatCode = perUsdc(want) !== null ? want : "ngn";
+  const fiatPer = perUsdc(fiat);
+  const fiatInfo = CURRENCIES.find((c) => c.code === fiat)!;
+  // Without a rate we can't convert honestly, so USDC is the only option for USDC circles.
   // A naira (cNGN) circle needs no rate: the amount IS naira.
-  const mode = cngn ? "ngn" : rate ? currency : "usdc";
-  const naira = mode === "ngn" ? parseNgn(amountText) : null;
-  const amount = cngn
-    ? naira !== null && Number.isInteger(naira) && naira >= 100 && naira <= 100_000_000
-      ? BigInt(naira) * 1_000_000n
-      : null
-    : mode === "ngn"
-      ? naira !== null && rate
-        ? ngnToUsdcBase(naira, rate.ngnPerUsdc)
-        : null
-      : parseUsdcInput(amountText);
-  // The ₦ share: what they typed, or the USDC amount at today's rate.
-  const shareNgn = mode === "ngn" ? naira : amount !== null && rate ? usdcToNgn(amount, rate.ngnPerUsdc) : null;
-  const pot = amount !== null ? amount * BigInt(members) : null;
+  const mode: "cngn" | "fiat" | "usdc" = cngn ? "cngn" : fiatPer !== null ? currency : "usdc";
+
+  // Read what was typed in the currency it was typed in.
+  const typedPer = typed.code === "usdc" ? null : perUsdc(typed.code);
+  let amount: bigint | null = null; // USDC (or cNGN) base units
+  let parsed = false; // the text is a well-formed number
+  if (mode === "cngn") {
+    const n = parseFiat(typed.text);
+    parsed = n !== null && Number.isInteger(n);
+    amount = parsed ? BigInt(n!) * 1_000_000n : null;
+  } else if (typed.code === "usdc") {
+    amount = parseUsdcInput(typed.text);
+    parsed = amount !== null;
+  } else {
+    const n = parseFiat(typed.text);
+    parsed = n !== null;
+    amount = n !== null && typedPer !== null ? ngnToUsdcBase(n, typedPer) : null;
+  }
+  // The input shows the amount in the current mode; if the currency changed since typing, convert.
+  const inputText =
+    mode === "cngn" || typed.code === (mode === "usdc" ? "usdc" : fiat) || amount === null
+      ? typed.text
+      : mode === "usdc"
+        ? formatUsdc(amount)
+        : asText(usdcToNgn(amount, fiatPer!), fiat);
+  const onType = (text: string) => setTyped({ text, code: mode === "cngn" ? "ngn" : mode === "usdc" ? "usdc" : fiat });
+
+  const minBase = mode === "cngn" ? BigInt(MIN_CONTRIBUTION_CNGN_NAIRA) * 1_000_000n : MIN_CONTRIBUTION_USDC;
+  const tooSmall = amount !== null && amount < minBase;
+  const tooLarge = amount !== null && (mode === "cngn" ? amount > 100_000_000n * 1_000_000n : amount > MAX_USDC);
+  const share = !tooSmall && !tooLarge ? amount : null;
+  // The share in the chosen currency (USDC circles only).
+  const shareFiat = share !== null && mode !== "cngn" && fiatPer !== null ? usdcToNgn(share, fiatPer) : null;
+  const pot = share !== null ? share * BigInt(members) : null;
+  const minFiat = fiatPer !== null ? fmt(usdcToNgn(MIN_CONTRIBUTION_USDC, fiatPer), fiat) : null;
 
   const trimmed = name.trim();
-  const valid = trimmed.length > 0 && trimmed.length <= 32 && amount !== null && (cngn || amount <= 1_000_000_000_000n);
+  const valid = trimmed.length > 0 && trimmed.length <= 32 && share !== null;
+  const fixedAmount = share;
   const token = cngn ? "cngn" : "usdc";
   useEffect(() => {
-    onChange(valid && amount !== null ? { name: trimmed, amount, members, periodSeconds: period, token } : null);
-  }, [valid, trimmed, amount, members, period, token, onChange]);
+    onChange(valid && fixedAmount !== null ? { name: trimmed, amount: fixedAmount, members, periodSeconds: period, token } : null);
+  }, [valid, trimmed, fixedAmount, members, period, token, onChange]);
 
-  function switchCurrency(next: "ngn" | "usdc") {
+  function switchCurrency(next: "fiat" | "usdc") {
     if (next === mode) return;
     // Carry the amount over so the user doesn't have to retype it.
-    if (amount !== null && rate) {
-      setAmountText(next === "usdc" ? formatUsdc(amount) : String(Math.round(usdcToNgn(amount, rate.ngnPerUsdc))));
+    if (amount !== null && fiatPer !== null) {
+      setTyped(next === "usdc" ? { text: formatUsdc(amount), code: "usdc" } : { text: asText(usdcToNgn(amount, fiatPer), fiat), code: fiat });
     }
     setCurrency(next);
   }
 
   const every = period === WEEK ? "every week" : "every month";
-  const amountProblem =
-    amountText.trim() && amount === null
-      ? cngn
-        ? "Type a whole naira amount from ₦100, like 10000."
-        : mode === "ngn"
-        ? "Type an amount in naira, like 10000. It must be worth at least 0.01 USDC."
-        : "Type an amount in USDC with at most 2 decimals, like 7.50."
-      : null;
+  const amountProblem = !typed.text.trim()
+    ? null
+    : !parsed
+      ? mode === "cngn"
+        ? "Type a whole naira amount, like 10000."
+        : mode === "usdc"
+          ? "Type an amount in USDC with at most 2 decimals, like 7.50."
+          : `Type an amount in ${fiatInfo.label.replace(/ \(.*\)/, "")}, like ${EXAMPLE[fiat]}.`
+      : tooSmall
+        ? mode === "cngn"
+          ? `Each person needs to pay at least ${formatNgn(MIN_CONTRIBUTION_CNGN_NAIRA)} per round.`
+          : `Each person needs to pay at least 0.50 USDC per round${minFiat ? ` (about ${minFiat} today)` : ""}, so the pot is worth the network fees.`
+        : tooLarge
+          ? "That amount is too large."
+          : null;
+  const minHint =
+    mode === "cngn"
+      ? `At least ${formatNgn(MIN_CONTRIBUTION_CNGN_NAIRA)}.`
+      : `At least 0.50 USDC${minFiat && mode === "fiat" ? ` (about ${minFiat})` : ""}.`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -171,7 +239,7 @@ export function CircleForm({
               value={saveIn}
               onPick={(v) => {
                 setSaveIn(v);
-                setAmountText("");
+                setTyped({ text: "", code: v === "cngn" ? "ngn" : fiat });
               }}
               options={[
                 { value: "usdc", label: "Dollars (USDC)" },
@@ -188,13 +256,13 @@ export function CircleForm({
 
         <div className="flex flex-col gap-2">
           <Label htmlFor="amount">Each person pays{cngn ? " (in naira)" : ""}</Label>
-          {cngn ? null : (
+          {mode === "cngn" ? null : (
             <Segmented
               label="Currency"
               value={mode}
               onPick={switchCurrency}
               options={[
-                { value: "ngn", label: "₦ Naira", disabled: !rate },
+                { value: "fiat", label: `${fiatInfo.symbol} ${fiat.toUpperCase()}`, disabled: fiatPer === null },
                 { value: "usdc", label: "USDC" },
               ]}
             />
@@ -203,36 +271,39 @@ export function CircleForm({
             id="amount"
             inputMode="decimal"
             className="h-14 font-heading text-2xl font-semibold tabular-nums"
-            value={amountText}
-            placeholder={mode === "ngn" ? "10,000" : "7.50"}
+            value={inputText}
+            placeholder={mode === "cngn" ? "10,000" : mode === "usdc" ? "7.50" : EXAMPLE[fiat]}
             aria-invalid={amountProblem ? true : undefined}
             aria-describedby="amount-help"
-            onChange={(e) => setAmountText(e.target.value)}
+            onChange={(e) => onType(e.target.value)}
           />
           <div id="amount-help" className="flex flex-col gap-1">
             {amountProblem ? (
               <p role="alert" className="text-sm text-destructive">
                 {amountProblem}
               </p>
+            ) : share === null ? (
+              <p className="text-sm text-muted-foreground tabular-nums">{minHint}</p>
             ) : null}
-            {amount !== null && cngn ? (
-              <p className="text-sm text-muted-foreground tabular-nums">= {formatUsdc(amount)} cNGN, fixed for the circle.</p>
-            ) : amount !== null ? (
+            {share !== null && mode === "cngn" ? (
+              <p className="text-sm text-muted-foreground tabular-nums">= {formatUsdc(share)} cNGN, fixed for the circle.</p>
+            ) : share !== null ? (
               <p className="text-sm text-muted-foreground tabular-nums">
-                {mode === "ngn"
-                  ? `= ${formatUsdc(amount)} USDC. This USDC amount is what's fixed for the circle.`
-                  : shareNgn !== null
-                    ? `≈ ${formatNgn(shareNgn)} today.`
+                {mode === "fiat"
+                  ? `= ${formatUsdc(share)} USDC. This USDC amount is what's fixed for the circle.`
+                  : shareFiat !== null
+                    ? `≈ ${fmt(shareFiat, fiat)} today.`
                     : null}
               </p>
             ) : null}
-            {cngn ? null : rate ? (
+            {mode === "cngn" ? null : rate && fiatPer !== null ? (
               <div className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-                <p>1 USDC = {formatNgn(rate.ngnPerUsdc)}</p>
-                <RateNote rate={rate} currency="ngn" />
+                <p>1 USDC = {fmt(fiatPer, fiat)}</p>
+                <RateNote rate={rate} currency={fiat} />
+                {fiat !== want ? <p>CoinGecko has no rate for your chosen currency right now, so this uses ₦.</p> : null}
               </div>
             ) : rateLoaded ? (
-              <Notice>The naira rate is unavailable right now, so please enter the amount in USDC.</Notice>
+              <Notice>The exchange rate is unavailable right now, so please enter the amount in USDC.</Notice>
             ) : null}
           </div>
         </div>
@@ -283,44 +354,44 @@ export function CircleForm({
         </div>
       </section>
 
-      {cngn && amount !== null && pot !== null && naira !== null ? (
+      {mode === "cngn" && share !== null && pot !== null ? (
         <section className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-5 text-sm">
           <p className="font-semibold text-muted-foreground">Each person receives the pot once</p>
           <div className="flex flex-col gap-1.5">
-            <p className="font-heading text-3xl font-bold leading-none tracking-tight tabular-nums">{formatNgn(naira * members)}</p>
+            <p className="font-heading text-3xl font-bold leading-none tracking-tight tabular-nums">{formatNgn(Number(pot / 1_000_000n))}</p>
             <p className="font-medium text-muted-foreground tabular-nums">{formatUsdc(pot)} cNGN</p>
           </div>
           <p className="leading-relaxed">
-            {members} people each pay {formatNgn(naira)} in cNGN {every}. Each person receives the pot once:{" "}
-            {formatNgn(naira * members)}.
+            {members} people each pay {formatNgn(Number(share / 1_000_000n))} in cNGN {every}. Each person receives the pot once:{" "}
+            {formatNgn(Number(pot / 1_000_000n))}.
           </p>
         </section>
-      ) : amount !== null && pot !== null ? (
+      ) : share !== null && pot !== null ? (
         <section className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-5 text-sm">
           <p className="font-semibold text-muted-foreground">Each person receives the pot once</p>
-          {/* ₦ big first, USDC under it (same numbers as the sentence below). */}
-          {shareNgn !== null ? (
+          {/* Local currency big first, USDC under it (same numbers as the sentence below). */}
+          {shareFiat !== null ? (
             <div className="flex flex-col gap-1.5">
               <p className="font-heading text-3xl font-bold leading-none tracking-tight tabular-nums">
-                {formatNgn(shareNgn * members)}
+                {fmt(shareFiat * members, fiat)}
               </p>
-              <p className="font-medium text-muted-foreground tabular-nums">{mode === "ngn" ? "≈ " : ""}{formatUsdc(pot)} USDC</p>
+              <p className="font-medium text-muted-foreground tabular-nums">{mode === "fiat" ? "≈ " : ""}{formatUsdc(pot)} USDC</p>
             </div>
           ) : (
             <p className="font-heading text-3xl font-bold leading-none tracking-tight tabular-nums">{formatUsdc(pot)} USDC</p>
           )}
           <p className="leading-relaxed">
             {members} people each pay{" "}
-            {shareNgn !== null && mode === "ngn"
-              ? `${formatNgn(shareNgn)} (≈ ${formatUsdc(amount)} USDC)`
-              : `${formatUsdc(amount)} USDC${shareNgn !== null ? ` (≈ ${formatNgn(shareNgn)})` : ""}`}{" "}
+            {shareFiat !== null && mode === "fiat"
+              ? `${fmt(shareFiat, fiat)} (≈ ${formatUsdc(share)} USDC)`
+              : `${formatUsdc(share)} USDC${shareFiat !== null ? ` (≈ ${fmt(shareFiat, fiat)})` : ""}`}{" "}
             {every}. Each person receives the pot once:{" "}
-            {shareNgn !== null && mode === "ngn"
-              ? `${formatNgn(shareNgn * members)} (≈ ${formatUsdc(pot)} USDC)`
-              : `${formatUsdc(pot)} USDC${shareNgn !== null ? ` (≈ ${formatNgn(shareNgn * members)})` : ""}`}
+            {shareFiat !== null && mode === "fiat"
+              ? `${fmt(shareFiat * members, fiat)} (≈ ${formatUsdc(pot)} USDC)`
+              : `${formatUsdc(pot)} USDC${shareFiat !== null ? ` (≈ ${fmt(shareFiat * members, fiat)})` : ""}`}
             .
           </p>
-          {shareNgn !== null ? <p className="text-muted-foreground">Naira values change with the exchange rate.</p> : null}
+          {shareFiat !== null ? <p className="text-muted-foreground">Local values change with the exchange rate.</p> : null}
         </section>
       ) : null}
     </div>
