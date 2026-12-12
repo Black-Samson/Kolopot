@@ -18,7 +18,8 @@
     "check-coingecko": "tsx --env-file=../../.env scripts/check-coingecko.ts",
     "check-supabase": "tsx --env-file=../../.env scripts/check-supabase.ts",
     "faucet:setup": "tsx --env-file=../../.env scripts/faucet-setup.ts",
-    "cngn:setup": "tsx --env-file=../../.env scripts/cngn-setup.ts"
+    "cngn:setup": "tsx --env-file=../../.env scripts/cngn-setup.ts",
+    "e2e:web": "tsx --env-file=../../.env scripts/e2e-web.ts"
   },
   "devDependencies": {
     "@types/bn.js": "^5.2.0",
