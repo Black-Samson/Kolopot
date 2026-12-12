@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, HandCoins, Send, ShieldCheck, Users, UsersRound, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, Globe, HandCoins, Send, ShieldCheck, Users, UsersRound, Wallet, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { COINGECKO_ATTRIBUTION } from "@kolopot/core";
 import { Faq } from "@/components/kolopot/faq";
@@ -45,6 +45,17 @@ export default function Home() {
     </>,
   ];
 
+  const webGuide: ReactNode[] = [
+    <>
+      Install Phantom and switch it to devnet: Settings → Developer Settings → Testnet Mode → Solana Devnet.
+    </>,
+    <>
+      Tap <b className="text-foreground">Start on the web</b>, connect Phantom and tap <b className="text-foreground">Get 100 test USDC</b>.
+    </>,
+    <>Create a circle, then open the invite link in a second wallet (or a second phone) to fill the seats.</>,
+    <>Pay from each wallet, then release the pot. Everything is checked on Solana.</>,
+  ];
+
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-10 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <header className="flex flex-col gap-5">
@@ -88,11 +99,19 @@ export default function Home() {
           <p className="text-sm text-muted-foreground">Free, on Solana devnet with test tokens.</p>
         </div>
         <div className="flex flex-col gap-2">
-          {bot ? (
-            <a href={`https://t.me/${bot}`} className={buttonVariants({ size: "lg" })}>
-              <Send aria-hidden /> Open the bot
-            </a>
-          ) : null}
+          <div className={bot ? "grid grid-cols-2 gap-2" : "flex flex-col"}>
+            <Link href="/start" className={buttonVariants({ size: "lg" })}>
+              <Globe aria-hidden /> Start on the web
+            </Link>
+            {bot ? (
+              <a href={`https://t.me/${bot}`} className={buttonVariants({ size: "lg", variant: "outline" })}>
+                <Send aria-hidden /> Open the bot
+              </a>
+            ) : null}
+          </div>
+          <Link href="/me" className={buttonVariants({ size: "lg", variant: "ghost" })}>
+            <Wallet aria-hidden /> My circles
+          </Link>
           {DEMO_GROUP_URL ? (
             <a href={DEMO_GROUP_URL} className={buttonVariants({ size: "lg", variant: "outline" })}>
               <UsersRound aria-hidden /> Join the demo group
@@ -103,7 +122,18 @@ export default function Home() {
           </Link>
         </div>
         <div className="flex flex-col gap-2 pt-1">
-          <h3 className="text-sm font-semibold">Judging? The 3-minute path</h3>
+          <h3 className="text-sm font-semibold">Judging? No Telegram needed</h3>
+          <ol className="flex flex-col gap-2.5 text-sm leading-relaxed text-muted-foreground">
+            {webGuide.map((step, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-muted font-heading text-xs font-bold text-foreground">
+                  {i + 1}
+                </span>
+                <span className="pt-0.5">{step}</span>
+              </li>
+            ))}
+          </ol>
+          <h3 className="pt-3 text-sm font-semibold">Or the Telegram path</h3>
           <ol className="flex flex-col gap-2.5 text-sm leading-relaxed text-muted-foreground">
             {guide.map((step, i) => (
               <li key={i} className="flex gap-3">
