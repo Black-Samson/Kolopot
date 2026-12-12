@@ -4,6 +4,7 @@ import { cngnFaceNaira, formatNgn, formatRateAsOf, formatTokenAmount, formatUsdc
 import { createContext, useContext, type ReactNode } from "react";
 import type { PegJson, RateJson } from "@/lib/client/api";
 import { currencySymbol, fmt, toDisplay, useDisplayCurrency, type DisplayCurrency } from "@/lib/client/currency";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 
 // Amounts are USDC on-chain. Alongside, we show the value in the visitor's chosen currency
@@ -23,6 +24,79 @@ function useFiat(rate: RateJson | null) {
   return (base: bigint) => (rate ? toDisplay(base, rate, want) : null);
 }
 
+const fetchedFmt = new Intl.DateTimeFormat("en-NG", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+  timeZone: "Africa/Lagos",
+  timeZoneName: "short",
+});
+
+/**
+ * Tap an amount to see how it was worked out: the rate, its time and the CoinGecko call it came
+ * from. For a naira (cNGN) circle: the face value rule (1 cNGN = ₦1) and where the peg check is.
+ */
+function Explain({
+  base,
+  rate,
+  children,
+  className,
+}: {
+  base: bigint;
+  rate: RateJson | null;
+  children: ReactNode;
+  className?: string;
+}) {
+  const kind = useTokenKind();
+  const want = useDisplayCurrency();
+  const fiat = rate ? toDisplay(base, rate, want) : null;
+  return (
+    <Popover>
+      <PopoverTrigger
+        className={cn(
+          "cursor-help rounded-sm text-left underline decoration-dotted decoration-1 underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring",
+          className,
+        )}
+      >
+        {children}
+      </PopoverTrigger>
+      <PopoverContent className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 text-sm">
+        {kind === "cngn" ? (
+          <>
+            <p className="font-semibold">{formatNgn(cngnFaceNaira(base))} in cNGN</p>
+            <p className="text-muted-foreground">
+              Face value: 1 cNGN is designed to equal ₦1, so this is the exact amount on Solana ({formatTokenAmount(base, "cngn")}). The
+              real cNGN&apos;s market price can differ: see the peg check on the value page.
+            </p>
+          </>
+        ) : fiat && rate ? (
+          <>
+            <p className="font-semibold tabular-nums">
+              {fmt(fiat.value, fiat.code)} = {formatUsdcWithUnit(base)} × {fmt(fiat.perUsdc, fiat.code)} per USDC
+            </p>
+            <p className="text-muted-foreground">CoinGecko&apos;s price for USDC, {formatRateAsOf(new Date(rate.asOf))}.</p>
+            {rate.source ? (
+              <p className="text-xs text-muted-foreground">
+                Source: <code className="font-mono break-all">GET {rate.source.endpoint}?{Object.entries(rate.source.params).map(([k, v]) => `${k}=${String(v)}`).join("&")}</code>
+                , fetched {fetchedFmt.format(new Date(rate.source.fetchedAt))}.
+              </p>
+            ) : null}
+            <p className="text-xs text-muted-foreground">The exact amount on Solana is {formatUsdcWithUnit(base)}; the local value is an estimate.</p>
+          </>
+        ) : (
+          <p className="text-muted-foreground">The exchange rate is unavailable right now, so only the exact on-chain amount is shown.</p>
+        )}
+        <a href="https://www.coingecko.com" target="_blank" rel="noreferrer" className="text-xs underline underline-offset-2">
+          Data provided by CoinGecko
+        </a>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 /** "10.00 USDC" with "≈ ₦13,555.20" under it, or a clear "value unavailable". */
 export function Money({ base, rate, big = false, inline = false }: { base: string; rate: RateJson | null; big?: boolean; inline?: boolean }) {
   const amount = BigInt(base);
@@ -30,12 +104,18 @@ export function Money({ base, rate, big = false, inline = false }: { base: strin
   const fiat = useFiat(rate)(amount);
   if (kind === "cngn") {
     // Naira circle: the amount IS naira (1 cNGN = ₦1 face value).
-    if (inline) return <span className="font-semibold text-foreground tabular-nums">{formatNgn(cngnFaceNaira(amount))} in cNGN</span>;
+    if (inline) {
+      return (
+        <Explain base={amount} rate={rate} className="font-semibold text-foreground tabular-nums">
+          {formatNgn(cngnFaceNaira(amount))} in cNGN
+        </Explain>
+      );
+    }
     return (
       <span className="flex flex-col">
-        <span className={cn("tabular-nums", big ? "font-heading text-3xl font-bold tracking-tight" : "font-semibold")}>
+        <Explain base={amount} rate={rate} className={cn("w-fit tabular-nums", big ? "font-heading text-3xl font-bold tracking-tight" : "font-semibold")}>
           {formatNgn(cngnFaceNaira(amount))}
-        </span>
+        </Explain>
         <span className="text-sm text-muted-foreground tabular-nums">{formatTokenAmount(amount, "cngn")}</span>
       </span>
     );
@@ -44,7 +124,17 @@ export function Money({ base, rate, big = false, inline = false }: { base: strin
     return (
       <span className="font-semibold text-foreground tabular-nums">
         {formatUsdcWithUnit(amount)}
-        {fiat ? ` (≈ ${fmt(fiat.value, fiat.code)})` : ""}
+        {fiat ? (
+          <>
+            {" (≈ "}
+            <Explain base={amount} rate={rate}>
+              {fmt(fiat.value, fiat.code)}
+            </Explain>
+            {")"}
+          </>
+        ) : (
+          ""
+        )}
       </span>
     );
   }
@@ -53,9 +143,13 @@ export function Money({ base, rate, big = false, inline = false }: { base: strin
       <span className={cn("tabular-nums", big ? "font-heading text-3xl font-bold tracking-tight" : "font-semibold")}>
         {formatUsdcWithUnit(amount)}
       </span>
-      <span className="text-sm text-muted-foreground tabular-nums">
-        {fiat ? `≈ ${fmt(fiat.value, fiat.code)}` : "Local value unavailable right now"}
-      </span>
+      {fiat ? (
+        <Explain base={amount} rate={rate} className="w-fit text-sm text-muted-foreground tabular-nums">
+          ≈ {fmt(fiat.value, fiat.code)}
+        </Explain>
+      ) : (
+        <span className="text-sm text-muted-foreground tabular-nums">Local value unavailable right now</span>
+      )}
     </span>
   );
 }
@@ -75,7 +169,9 @@ export function NairaFirst({ base, rate, size = "xl" }: { base: string; rate: Ra
   if (kind === "cngn") {
     return (
       <span className="flex flex-col gap-1.5">
-        <span className={big}>{formatNgn(cngnFaceNaira(amount))}</span>
+        <Explain base={amount} rate={rate} className={cn(big, "w-fit")}>
+          {formatNgn(cngnFaceNaira(amount))}
+        </Explain>
         <span className="text-sm font-medium text-muted-foreground tabular-nums">{formatTokenAmount(amount, "cngn")}</span>
       </span>
     );
@@ -90,10 +186,10 @@ export function NairaFirst({ base, rate, size = "xl" }: { base: string; rate: Ra
   }
   return (
     <span className="flex flex-col gap-1.5">
-      <span className={big}>
+      <Explain base={amount} rate={rate} className={cn(big, "w-fit")}>
         <span className="sr-only">About </span>
         {fmt(fiat.value, fiat.code)}
-      </span>
+      </Explain>
       <span className="text-sm font-medium text-muted-foreground tabular-nums">{formatUsdcWithUnit(amount)}</span>
     </span>
   );
@@ -143,7 +239,10 @@ export function PayAmountNote({ base, rate }: { base: string; rate: RateJson | n
   if (!rate || !fiat) return <p className="text-center text-xs text-muted-foreground">Local value unavailable right now</p>;
   return (
     <p className="text-center text-xs leading-relaxed text-muted-foreground tabular-nums">
-      ≈ {fmt(fiat.value, fiat.code)} · {formatRateAsOf(new Date(rate.asOf))} · <CoinGeckoLink rate={rate} />
+      <Explain base={BigInt(base)} rate={rate}>
+        ≈ {fmt(fiat.value, fiat.code)}
+      </Explain>{" "}
+      · {formatRateAsOf(new Date(rate.asOf))} · <CoinGeckoLink rate={rate} />
     </p>
   );
 }
