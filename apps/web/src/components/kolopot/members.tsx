@@ -72,11 +72,13 @@ export function periodText(seconds: number): string {
   return `every ${Math.round(seconds / 3600)} hours`;
 }
 
-export function TestTokenNote() {
+export function TestTokenNote({ kind = "usdc" }: { kind?: "usdc" | "cngn" }) {
   return (
     <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-      <FlaskConical className="mt-0.5 size-3.5 shrink-0" aria-hidden /> Test circle: it uses devnet test tokens, not real
-      USDC.
+      <FlaskConical className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      {kind === "cngn"
+        ? "Test circle: it uses devnet test cNGN, not the real cNGN. On mainnet it would use the real cNGN stablecoin."
+        : "Test circle: it uses devnet test tokens, not real USDC."}
     </p>
   );
 }

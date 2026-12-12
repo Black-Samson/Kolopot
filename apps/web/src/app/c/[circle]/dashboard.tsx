@@ -15,12 +15,12 @@ import { explorerAccountUrl } from "@kolopot/core";
 import { GoalProgress } from "@/components/kolopot/goal-progress";
 import { InviteCard } from "@/components/kolopot/invite-card";
 import { TestTokenNote, periodText } from "@/components/kolopot/members";
-import { Money, NairaFirst, RateLine } from "@/components/kolopot/money";
+import { Money, NairaFirst, PegLine, RateLine, TokenProvider } from "@/components/kolopot/money";
 import { Notice } from "@/components/kolopot/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { shortWallet, type CircleJson, type RateJson } from "@/lib/client/api";
+import { shortWallet, type CircleJson, type PegJson, type RateJson, type TokenJson } from "@/lib/client/api";
 import { circlePayload } from "@/lib/server/circle-payload";
 import { parseKey, TxRefused } from "@/lib/server/tx";
 import { webUrl } from "@/lib/server/web-url";
@@ -42,9 +42,10 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
   const names = new Map(c.members.filter((m) => m.username).map((m) => [m.wallet, m.username!]));
 
   return (
+    <TokenProvider kind={data.token.kind}>
     <div className="flex flex-col gap-4">
       <AutoRefresh everyMs={20_000} />
-      <Header name={data.name} circle={c} rate={data.rate} testToken={data.testToken} address={address} />
+      <Header name={data.name} circle={c} rate={data.rate} testToken={data.testToken} token={data.token} peg={data.peg} address={address} />
 
       <GoalProgress goal={data.goal} circle={c} />
 
@@ -67,7 +68,7 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
       <section id="history" className="flex scroll-mt-4 flex-col gap-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Latest activity</h2>
         <Suspense fallback={<TimelineSkeleton />}>
-          <Timeline address={address} admin={c.admin} names={names} />
+          <Timeline address={address} admin={c.admin} names={names} token={data.token.kind} />
         </Suspense>
       </section>
 
@@ -96,6 +97,7 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
         </a>
       </div>
     </div>
+    </TokenProvider>
   );
 }
 
@@ -104,12 +106,16 @@ function Header({
   circle: c,
   rate,
   testToken,
+  token,
+  peg,
   address,
 }: {
   name: string | null;
   circle: CircleJson;
   rate: RateJson | null;
   testToken: boolean;
+  token: TokenJson;
+  peg: PegJson | null;
   address: string;
 }) {
   const paid = c.members.filter((m) => m.paid).length;
@@ -179,7 +185,8 @@ function Header({
 
       <div className="flex flex-col gap-1.5 border-t pt-3">
         <RateLine rate={rate} />
-        {testToken ? <TestTokenNote /> : null}
+        {token.kind === "cngn" ? <PegLine peg={peg} /> : null}
+        {testToken ? <TestTokenNote kind={token.kind} /> : null}
       </div>
     </section>
   );

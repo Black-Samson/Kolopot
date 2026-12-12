@@ -7,12 +7,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/client/api";
 
-type FaucetOk = { explorerUrl: string; solTopUp: boolean };
+type FaucetOk = { explorerUrl: string; solTopUp: boolean; cngnSent: boolean };
 
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 
 /**
- * Devnet only: "Get 100 test USDC" for the given wallet. The server enforces devnet and the
+ * Devnet only: "Get test money" (100 test USDC, plus test cNGN where set up) for the given wallet. The server enforces devnet and the
  * 24 h limit. Wallets not linked in Telegram are asked to sign a short message first (it only
  * proves the wallet is theirs; no transaction, no cost).
  */
@@ -44,9 +44,16 @@ export function FaucetButton({ wallet, onDone }: { wallet: string; onDone?: () =
     setBusy(true);
     const p = run();
     toast.promise(p, {
-      loading: "Sending 100 test USDC…",
+      loading: "Sending test money…",
       success: (r) => ({
-        message: r.solTopUp ? "100 test USDC sent, plus a little devnet SOL for fees" : "100 test USDC sent",
+        message: [
+          "Sent 100 test USDC",
+          r.cngnSent ? "₦150,000 test cNGN" : null,
+          r.solTopUp ? "a little devnet SOL for fees" : null,
+        ]
+          .filter(Boolean)
+          .join(", ")
+          .replace(/, ([^,]*)$/, " and $1"),
         action: { label: "View", onClick: () => window.open(r.explorerUrl, "_blank") },
       }),
       error: (e: Error) => e.message,
@@ -62,7 +69,7 @@ export function FaucetButton({ wallet, onDone }: { wallet: string; onDone?: () =
   }
   return (
     <Button variant="outline" onClick={() => void claim()} disabled={busy}>
-      <Droplets /> Get 100 test USDC
+      <Droplets /> Get test money
     </Button>
   );
 }

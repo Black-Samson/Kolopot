@@ -1,6 +1,6 @@
 "use client";
 
-import { formatUsdcWithUnit } from "@kolopot/core/format";
+import { formatTokenAmount } from "@kolopot/core/format";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { Gift, Loader2, Send, Smartphone } from "lucide-react";
 import { useParams } from "next/navigation";
@@ -8,7 +8,7 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { FaucetButton } from "@/components/kolopot/faucet-button";
 import { Members, TestTokenNote } from "@/components/kolopot/members";
-import { NairaFirst, PayAmountNote, payLabel, RateNote } from "@/components/kolopot/money";
+import { NairaFirst, PayAmountNote, payLabel, PegLine, RateNote, TokenProvider } from "@/components/kolopot/money";
 import { ActionBar, Notice, Panel } from "@/components/kolopot/page-shell";
 import { PaidTick } from "@/components/kolopot/paid-tick";
 import { Badge } from "@/components/ui/badge";
@@ -117,6 +117,7 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
   const paidCount = c.members.filter((m) => m.paid).length;
 
   return (
+    <TokenProvider kind={data.token.kind}>
     <div className="flex flex-1 flex-col gap-4">
       {/* Pot card: ₦ big first, the exact USDC under it. */}
       <Panel>
@@ -144,8 +145,8 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
           <Progress value={(paidCount / Math.max(1, c.members.length)) * 100} aria-label={`${paidCount} of ${c.members.length} paid`} />
         </div>
         <div className="flex flex-col gap-1.5 border-t pt-3">
-          <RateNote rate={rate} />
-          {data.testToken ? <TestTokenNote /> : null}
+          {data.token.kind === "cngn" ? <PegLine peg={data.peg} /> : <RateNote rate={rate} />}
+          {data.testToken ? <TestTokenNote kind={data.token.kind} /> : null}
         </div>
       </Panel>
 
@@ -188,14 +189,14 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
         // Solana Pay is the alternative: the wallet opens with the payment ready.
         <Panel>
           <div className="flex flex-col gap-1">
-            <h2 className="text-base font-semibold">Your share: {formatUsdcWithUnit(BigInt(c.contributionAmount))}</h2>
+            <h2 className="text-base font-semibold">Your share: {formatTokenAmount(BigInt(c.contributionAmount), data.token.kind)}</h2>
             <PayAmountNote base={c.contributionAmount} rate={rate} />
           </div>
           <WalletPanel mobileIntro="To pay, open this page in your wallet app:" />
           {solanaPayUrl ? (
             <>
               <a href={solanaPayUrl.toString()} className={buttonVariants({ size: "lg", variant: "outline" })}>
-                <Smartphone aria-hidden /> {payLabel(c.contributionAmount)} with Solana Pay
+                <Smartphone aria-hidden /> {payLabel(c.contributionAmount, data.token.kind)} with Solana Pay
               </a>
               <p className="text-sm text-muted-foreground">
                 Solana Pay opens your wallet app with the payment ready to approve. This page and the group (if there is one) update by
@@ -232,7 +233,7 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
                     <Loader2 className="animate-spin" aria-hidden /> Check your wallet…
                   </>
                 ) : (
-                  payLabel(c.contributionAmount)
+                  payLabel(c.contributionAmount, data.token.kind)
                 )}
               </Button>
               <PayAmountNote base={c.contributionAmount} rate={rate} />
@@ -247,5 +248,6 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
         </a>
       ) : null}
     </div>
+    </TokenProvider>
   );
 }

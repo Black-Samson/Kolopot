@@ -1,5 +1,5 @@
 import { CheckCircle2, ExternalLink, HandCoins, Lock, PartyPopper, Sparkles, UserPlus, type LucideIcon } from "lucide-react";
-import { explorerTxUrl, formatUsdcWithUnit, getCircleHistory, type KolopotEvent } from "@kolopot/core";
+import { explorerTxUrl, formatTokenAmount, getCircleHistory, type KolopotEvent, type TokenKindCode } from "@kolopot/core";
 import { shortWallet } from "@/lib/client/api";
 import { log } from "@/lib/server/telegram";
 
@@ -13,7 +13,17 @@ const timeFormat = new Intl.DateTimeFormat("en-NG", {
 });
 
 /** On-chain events for this circle, newest first, each linking to Solana Explorer. */
-export async function Timeline({ address, admin, names }: { address: string; admin: string; names: Map<string, string> }) {
+export async function Timeline({
+  address,
+  admin,
+  names,
+  token = "usdc",
+}: {
+  address: string;
+  admin: string;
+  names: Map<string, string>;
+  token?: TokenKindCode;
+}) {
   let history;
   try {
     history = await getCircleHistory(address, { maxTransactions: 200 });
@@ -37,7 +47,7 @@ export async function Timeline({ address, admin, names }: { address: string; adm
           <EventIcon kind={ev.kind} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <span className="font-medium">{describe(ev, who, admin)}</span>
+          <span className="font-medium">{describe(ev, who, admin, token)}</span>
           <a
             href={explorerTxUrl(entry.signature)}
             target="_blank"
@@ -85,16 +95,16 @@ function EventIcon({ kind }: { kind: KolopotEvent["kind"] }) {
   return <Icon className={`size-4 ${className}`} />;
 }
 
-function describe(ev: KolopotEvent, who: (w: string) => string, admin: string): string {
+function describe(ev: KolopotEvent, who: (w: string) => string, admin: string, token: TokenKindCode): string {
   switch (ev.kind) {
     case "circleCreated":
       return `Circle created by ${who(admin)}`;
     case "memberJoined":
       return `${who(ev.member)} took seat ${ev.slot + 1}` + (ev.circleStarted ? ". The circle is full: round 1 started" : "");
     case "contributed":
-      return `${who(ev.member)} paid round ${ev.round + 1} · ${formatUsdcWithUnit(ev.amount)}`;
+      return `${who(ev.member)} paid round ${ev.round + 1} · ${formatTokenAmount(ev.amount, token)}`;
     case "paidOut":
-      return `${who(ev.recipient)} received the round ${ev.round + 1} pot · ${formatUsdcWithUnit(ev.amount)}`;
+      return `${who(ev.recipient)} received the round ${ev.round + 1} pot · ${formatTokenAmount(ev.amount, token)}`;
     case "circleCompleted":
       return "Finished: every member has had their turn";
     case "circleClosed":

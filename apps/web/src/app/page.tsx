@@ -50,7 +50,7 @@ export default function Home() {
       Install Phantom and switch it to devnet: Settings → Developer Settings → Testnet Mode → Solana Devnet.
     </>,
     <>
-      Tap <b className="text-foreground">Start on the web</b>, connect Phantom and tap <b className="text-foreground">Get 100 test USDC</b>.
+      Tap <b className="text-foreground">Start on the web</b>, connect Phantom and tap <b className="text-foreground">Get test money</b>.
     </>,
     <>Create a circle, then open the invite link in a second wallet (or a second phone) to fill the seats.</>,
     <>Pay from each wallet, then release the pot. Everything is checked on Solana.</>,

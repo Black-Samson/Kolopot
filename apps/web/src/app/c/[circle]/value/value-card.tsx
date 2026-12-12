@@ -17,7 +17,7 @@ import {
 } from "@kolopot/core";
 import { TestTokenNote } from "@/components/kolopot/members";
 import { Notice } from "@/components/kolopot/page-shell";
-import { isTestToken, ngnRate } from "@/lib/server/circle-json";
+import { circleToken, isTestToken, ngnRate } from "@/lib/server/circle-json";
 import { log } from "@/lib/server/telegram";
 import { parseKey, TxRefused } from "@/lib/server/tx";
 import { rateWindow } from "@/lib/server/value";
@@ -44,6 +44,7 @@ export async function ValueCard({ params }: { params: Promise<{ circle: string }
     getLatestP2pRate().catch(() => null),
   ]);
 
+  const token = circleToken(circle);
   const contributions: Contribution[] = [];
   for (const entry of history?.entries ?? []) {
     for (const ev of entry.events) if (ev.kind === "contributed" && entry.time) contributions.push({ amount: ev.amount, time: entry.time });
@@ -51,7 +52,7 @@ export async function ValueCard({ params }: { params: Promise<{ circle: string }
   contributions.sort((a, b) => a.time.getTime() - b.time.getTime());
 
   let value: ContributionValue | null = null;
-  if (rate && history) {
+  if (rate && history && token.kind === "usdc") {
     try {
       const pts =
         contributions.length > 0 ? (await getUsdcNgnHistory(historyQueryCovering(contributions[0]!.time))).points : [];
@@ -70,7 +71,14 @@ export async function ValueCard({ params }: { params: Promise<{ circle: string }
         <ArrowLeft className="size-4" aria-hidden /> {chat?.name ?? "Circle"} dashboard
       </a>
 
-      <ContributionsCard value={value} rateMissing={!rate} historyMissing={!history} truncated={history?.truncated ?? false} />
+      {token.kind === "cngn" ? (
+        <Notice>
+          This circle saves in naira (cNGN), so the naira amounts members pay and receive don&apos;t change with the dollar
+          rate. The chart shows how the naira moved against the dollar (USDC) over the same time.
+        </Notice>
+      ) : (
+        <ContributionsCard value={value} rateMissing={!rate} historyMissing={!history} truncated={history?.truncated ?? false} />
+      )}
 
       <section className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
         <div className="flex flex-col gap-0.5">
@@ -99,7 +107,7 @@ export async function ValueCard({ params }: { params: Promise<{ circle: string }
         </div>
       </section>
 
-      {isTestToken(circle) ? <TestTokenNote /> : null}
+      {isTestToken(circle) ? <TestTokenNote kind={token.kind} /> : null}
     </div>
   );
 }

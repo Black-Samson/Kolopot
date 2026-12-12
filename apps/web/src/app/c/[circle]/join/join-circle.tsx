@@ -7,7 +7,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { GoalProgress } from "@/components/kolopot/goal-progress";
 import { Members, periodText, TestTokenNote } from "@/components/kolopot/members";
-import { Money, NairaFirst, RateNote } from "@/components/kolopot/money";
+import { Money, NairaFirst, PegLine, RateNote, TokenProvider } from "@/components/kolopot/money";
 import { ActionBar, Notice, Panel } from "@/components/kolopot/page-shell";
 import { PaidTick } from "@/components/kolopot/paid-tick";
 import { Badge } from "@/components/ui/badge";
@@ -55,6 +55,7 @@ export function JoinCircle({ botUsername }: { botUsername: string | null }) {
   }
 
   return (
+    <TokenProvider kind={data.token.kind}>
     <div className="flex flex-1 flex-col gap-4">
       {/* Pot card: what you get when it's your turn, ₦ big first, USDC under it. */}
       <Panel>
@@ -72,8 +73,8 @@ export function JoinCircle({ botUsername }: { botUsername: string | null }) {
           You&apos;ll put in <Money inline base={c.contributionAmount} rate={rate} /> {periodText(c.periodSeconds)}.
         </p>
         <div className="flex flex-col gap-1.5 border-t pt-3">
-          <RateNote rate={rate} />
-          {data.testToken ? <TestTokenNote /> : null}
+          {data.token.kind === "cngn" ? <PegLine peg={data.peg} /> : <RateNote rate={rate} />}
+          {data.testToken ? <TestTokenNote kind={data.token.kind} /> : null}
         </div>
       </Panel>
 
@@ -122,7 +123,7 @@ export function JoinCircle({ botUsername }: { botUsername: string | null }) {
         <>
           <WalletPanel />
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Joining is free apart from a tiny network fee. It also sets up your USDC account so you can pay and be paid.
+            Joining is free apart from a tiny network fee. It also sets up your {data.token.kind === "cngn" ? "cNGN" : "USDC"} account so you can pay and be paid.
           </p>
           {publicKey ? (
             <ActionBar>
@@ -140,5 +141,6 @@ export function JoinCircle({ botUsername }: { botUsername: string | null }) {
         </>
       )}
     </div>
+    </TokenProvider>
   );
 }
