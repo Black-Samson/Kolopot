@@ -22,7 +22,7 @@ interface Created {
   members: number;
 }
 
-export function StartCircle({ botUsername }: { botUsername: string | null }) {
+export function StartCircle({ botUsername, cngnEnabled }: { botUsername: string | null; cngnEnabled: boolean }) {
   const { publicKey } = useWallet();
   const send = useKolopotTx();
   const [form, setForm] = useState<FormSettings | null>(null);
@@ -36,10 +36,11 @@ export function StartCircle({ botUsername }: { botUsername: string | null }) {
     if (!form) return;
     setBusy(true);
     const settings = { name: form.name, amount: form.amount.toString(), members: form.members, periodSeconds: form.periodSeconds };
+    const token = form.token;
     const run = async () => {
       let ticket = "";
       const { signature } = await send(async (account) => {
-        const built = await api<BuiltTxJson & { ticket: string }>("/api/web/circles/build", { account, settings, goal });
+        const built = await api<BuiltTxJson & { ticket: string }>("/api/web/circles/build", { account, settings, goal, token });
         ticket = built.ticket;
         return built;
       });
@@ -101,7 +102,7 @@ export function StartCircle({ botUsername }: { botUsername: string | null }) {
       {/* Wallet first: on a phone, opening the page in Phantom reloads it, so do that before typing. */}
       <WalletPanel />
       <FaucetPanel />
-      <CircleForm onChange={onFormChange} />
+      <CircleForm onChange={onFormChange} cngnEnabled={cngnEnabled} />
       <GoalFields onChange={onGoalChange} />
       <p className="flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />

@@ -3,6 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   buildCreateCircleTx,
   defaultCircleMint,
+  formatNgn,
   getConfig,
   GoalInput,
   normaliseGoal,
@@ -24,7 +25,20 @@ export const WebCreateBody = z.object({
   settings: SettingsJson,
   goal: GoalInput.optional(),
   isPrivate: z.boolean().optional(),
+  /** Save in dollars (USDC, default) or naira (cNGN; devnet test cNGN here). */
+  token: z.enum(["usdc", "cngn"]).optional(),
 });
+
+/** Naira circles: whole naira, ₦100 to ₦100,000,000 per person per round (cNGN has 6 decimals). */
+export const CNGN_MIN = 100n * 1_000_000n;
+export const CNGN_MAX = 100_000_000n * 1_000_000n;
+
+function cngnAmountProblem(amount: bigint): string | null {
+  if (amount % 1_000_000n !== 0n) return "Use whole naira for a naira circle.";
+  if (amount < CNGN_MIN) return `The amount must be at least ${formatNgn(100)}.`;
+  if (amount > CNGN_MAX) return "That amount is too large.";
+  return null;
+}
 
 const Ticket = z.object({
   v: z.literal(1),
@@ -78,15 +92,22 @@ export async function buildWebCreate(
   body: z.infer<typeof WebCreateBody>,
 ): Promise<TxJson & { ticket: string }> {
   const settings = { ...body.settings, name: body.settings.name.trim(), amount: BigInt(body.settings.amount) };
-  const problem = validateCircleSettings(settings);
+  const token = body.token ?? "usdc";
+  // Name, seats and period use the same rules as the bot. The amount rules depend on the token.
+  const problem =
+    token === "cngn"
+      ? (validateCircleSettings({ ...settings, amount: 10_000n }) ?? cngnAmountProblem(settings.amount))
+      : validateCircleSettings(settings);
   if (problem) throw new TxRefused(problem, "invalid_settings");
+  const cngnMint = getConfig().solana.testCngnMint;
+  if (token === "cngn" && !cngnMint) throw new TxRefused("Naira (cNGN) circles aren't available here yet.", "cngn_unavailable");
   const goal = normaliseGoal(body.goal);
   if (goal?.targetDate && goal.targetDate < new Date().toISOString().slice(0, 10)) {
     throw new TxRefused("Pick a target date in the future.", "invalid_goal");
   }
   await needSol(account, 0.004 * LAMPORTS_PER_SOL);
   const circleId = randomBytes(8).readBigUInt64LE() & 0x7fff_ffff_ffff_ffffn;
-  const mint = defaultCircleMint();
+  const mint = token === "cngn" && cngnMint ? cngnMint : defaultCircleMint();
   const built = await buildCreateCircleTx({
     admin: account,
     circleId,

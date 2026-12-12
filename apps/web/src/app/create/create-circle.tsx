@@ -44,6 +44,7 @@ export function CreateCircle({ botUsername }: { botUsername: string | null }) {
           name: params.get("name") ?? "",
           amount: BigInt(presetAmount),
           members: Number(params.get("members")),
+          token: "usdc",
           periodSeconds: Number(params.get("period")),
         }
       : null;

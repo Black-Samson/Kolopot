@@ -13,12 +13,16 @@ import { api, type RateJson } from "@/lib/client/api";
 export const WEEK = 7 * 24 * 3600;
 export const MONTH = 30 * 24 * 3600;
 
-/** What the form produces. `amount` is USDC base units: that's what is fixed on-chain. */
+/**
+ * What the form produces. `amount` is in the saving token's base units (USDC, or cNGN for a
+ * naira circle; both 6 decimals): that's what is fixed on-chain.
+ */
 export interface FormSettings {
   name: string;
   amount: bigint;
   members: number;
   periodSeconds: number;
+  token: "usdc" | "cngn";
 }
 
 function parseUsdcInput(text: string): bigint | null {
@@ -67,7 +71,15 @@ function Segmented<T extends string | number>({
  * members with +/−, weekly/monthly, and a plain-English summary. Reports valid settings (or
  * null) to the parent through onChange.
  */
-export function CircleForm({ onChange }: { onChange: (s: FormSettings | null) => void }) {
+export function CircleForm({
+  onChange,
+  cngnEnabled = false,
+}: {
+  onChange: (s: FormSettings | null) => void;
+  /** Offer "Save in naira (cNGN)" (website create only, when test cNGN is set up). */
+  cngnEnabled?: boolean;
+}) {
+  const [saveIn, setSaveIn] = useState<"usdc" | "cngn">("usdc");
   const [rate, setRate] = useState<RateJson | null>(null);
   const [rateLoaded, setRateLoaded] = useState(false);
   const [name, setName] = useState("");
@@ -92,19 +104,30 @@ export function CircleForm({ onChange }: { onChange: (s: FormSettings | null) =>
     };
   }, []);
 
-  // Without a rate we can't convert naira honestly, so USDC is the only option.
-  const mode = rate ? currency : "usdc";
+  const cngn = cngnEnabled && saveIn === "cngn";
+  // Without a rate we can't convert naira honestly, so USDC is the only option for USDC circles.
+  // A naira (cNGN) circle needs no rate: the amount IS naira.
+  const mode = cngn ? "ngn" : rate ? currency : "usdc";
   const naira = mode === "ngn" ? parseNgn(amountText) : null;
-  const amount = mode === "ngn" ? (naira !== null && rate ? ngnToUsdcBase(naira, rate.ngnPerUsdc) : null) : parseUsdcInput(amountText);
+  const amount = cngn
+    ? naira !== null && Number.isInteger(naira) && naira >= 100 && naira <= 100_000_000
+      ? BigInt(naira) * 1_000_000n
+      : null
+    : mode === "ngn"
+      ? naira !== null && rate
+        ? ngnToUsdcBase(naira, rate.ngnPerUsdc)
+        : null
+      : parseUsdcInput(amountText);
   // The ₦ share: what they typed, or the USDC amount at today's rate.
   const shareNgn = mode === "ngn" ? naira : amount !== null && rate ? usdcToNgn(amount, rate.ngnPerUsdc) : null;
   const pot = amount !== null ? amount * BigInt(members) : null;
 
   const trimmed = name.trim();
-  const valid = trimmed.length > 0 && trimmed.length <= 32 && amount !== null && amount <= 1_000_000_000_000n;
+  const valid = trimmed.length > 0 && trimmed.length <= 32 && amount !== null && (cngn || amount <= 1_000_000_000_000n);
+  const token = cngn ? "cngn" : "usdc";
   useEffect(() => {
-    onChange(valid && amount !== null ? { name: trimmed, amount, members, periodSeconds: period } : null);
-  }, [valid, trimmed, amount, members, period, onChange]);
+    onChange(valid && amount !== null ? { name: trimmed, amount, members, periodSeconds: period, token } : null);
+  }, [valid, trimmed, amount, members, period, token, onChange]);
 
   function switchCurrency(next: "ngn" | "usdc") {
     if (next === mode) return;
@@ -118,7 +141,9 @@ export function CircleForm({ onChange }: { onChange: (s: FormSettings | null) =>
   const every = period === WEEK ? "every week" : "every month";
   const amountProblem =
     amountText.trim() && amount === null
-      ? mode === "ngn"
+      ? cngn
+        ? "Type a whole naira amount from ₦100, like 10000."
+        : mode === "ngn"
         ? "Type an amount in naira, like 10000. It must be worth at least 0.01 USDC."
         : "Type an amount in USDC with at most 2 decimals, like 7.50."
       : null;
@@ -138,17 +163,42 @@ export function CircleForm({ onChange }: { onChange: (s: FormSettings | null) =>
           />
         </div>
 
+        {cngnEnabled ? (
+          <div className="flex flex-col gap-2">
+            <Label>Save in</Label>
+            <Segmented
+              label="Save in"
+              value={saveIn}
+              onPick={(v) => {
+                setSaveIn(v);
+                setAmountText("");
+              }}
+              options={[
+                { value: "usdc", label: "Dollars (USDC)" },
+                { value: "cngn", label: "Naira (cNGN)" },
+              ]}
+            />
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {cngn
+                ? "Everyone pays and receives naira (cNGN, a naira stablecoin). This test version uses devnet test cNGN; on mainnet it would be the real cNGN."
+                : "Everyone pays and receives USDC, a dollar stablecoin. Naira amounts are shown at today's rate."}
+            </p>
+          </div>
+        ) : null}
+
         <div className="flex flex-col gap-2">
-          <Label htmlFor="amount">Each person pays</Label>
-          <Segmented
-            label="Currency"
-            value={mode}
-            onPick={switchCurrency}
-            options={[
-              { value: "ngn", label: "₦ Naira", disabled: !rate },
-              { value: "usdc", label: "USDC" },
-            ]}
-          />
+          <Label htmlFor="amount">Each person pays{cngn ? " (in naira)" : ""}</Label>
+          {cngn ? null : (
+            <Segmented
+              label="Currency"
+              value={mode}
+              onPick={switchCurrency}
+              options={[
+                { value: "ngn", label: "₦ Naira", disabled: !rate },
+                { value: "usdc", label: "USDC" },
+              ]}
+            />
+          )}
           <Input
             id="amount"
             inputMode="decimal"
@@ -165,7 +215,9 @@ export function CircleForm({ onChange }: { onChange: (s: FormSettings | null) =>
                 {amountProblem}
               </p>
             ) : null}
-            {amount !== null ? (
+            {amount !== null && cngn ? (
+              <p className="text-sm text-muted-foreground tabular-nums">= {formatUsdc(amount)} cNGN, fixed for the circle.</p>
+            ) : amount !== null ? (
               <p className="text-sm text-muted-foreground tabular-nums">
                 {mode === "ngn"
                   ? `= ${formatUsdc(amount)} USDC. This USDC amount is what's fixed for the circle.`
@@ -174,7 +226,7 @@ export function CircleForm({ onChange }: { onChange: (s: FormSettings | null) =>
                     : null}
               </p>
             ) : null}
-            {rate ? (
+            {cngn ? null : rate ? (
               <div className="text-xs leading-relaxed text-muted-foreground tabular-nums">
                 <p>1 USDC = {formatNgn(rate.ngnPerUsdc)}</p>
                 <RateNote rate={rate} currency="ngn" />
@@ -231,7 +283,19 @@ export function CircleForm({ onChange }: { onChange: (s: FormSettings | null) =>
         </div>
       </section>
 
-      {amount !== null && pot !== null ? (
+      {cngn && amount !== null && pot !== null && naira !== null ? (
+        <section className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-5 text-sm">
+          <p className="font-semibold text-muted-foreground">Each person receives the pot once</p>
+          <div className="flex flex-col gap-1.5">
+            <p className="font-heading text-3xl font-bold leading-none tracking-tight tabular-nums">{formatNgn(naira * members)}</p>
+            <p className="font-medium text-muted-foreground tabular-nums">{formatUsdc(pot)} cNGN</p>
+          </div>
+          <p className="leading-relaxed">
+            {members} people each pay {formatNgn(naira)} in cNGN {every}. Each person receives the pot once:{" "}
+            {formatNgn(naira * members)}.
+          </p>
+        </section>
+      ) : amount !== null && pot !== null ? (
         <section className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-5 text-sm">
           <p className="font-semibold text-muted-foreground">Each person receives the pot once</p>
           {/* ₦ big first, USDC under it (same numbers as the sentence below). */}
