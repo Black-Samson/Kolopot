@@ -43,10 +43,10 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
 
   const onQrPaid = useCallback(
     (signature: string) => {
-      toast.success("Payment received! The group has been told.");
+      toast.success(data?.hasChat ? "Payment received! The group has been told." : "Payment received!");
       void reportAndRefresh(signature);
     },
-    [reportAndRefresh],
+    [reportAndRefresh, data?.hasChat],
   );
   const { mobile, installed } = useWalletEnvironment();
   const payable = data?.circle.status === "active" && !data.circle.roundComplete;
@@ -74,7 +74,7 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
         kind === "contribute"
           ? "Approve in your wallet, then we confirm it on Solana…"
           : "Approve in your wallet, then we release the pot on Solana…",
-      success: kind === "contribute" ? "Paid! The group has been told." : "Pot released! The group has been told.",
+      success: `${kind === "contribute" ? "Paid!" : "Pot released!"}${data?.hasChat ? " The group has been told." : ""}`,
       error: (e: Error) => e.message,
     });
     try {
@@ -198,7 +198,7 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
                 <Smartphone aria-hidden /> {payLabel(c.contributionAmount)} with Solana Pay
               </a>
               <p className="text-sm text-muted-foreground">
-                Solana Pay opens your wallet app with the payment ready to approve. This page and the group update by
+                Solana Pay opens your wallet app with the payment ready to approve. This page and the group (if there is one) update by
                 themselves when it lands.
               </p>
             </>
@@ -241,7 +241,7 @@ export function PayCircle({ botUsername }: { botUsername: string | null }) {
         </>
       )}
 
-      {botUsername ? (
+      {botUsername && data.hasChat ? (
         <a href={`https://t.me/${botUsername}`} className={buttonVariants({ variant: "ghost" })}>
           <Send aria-hidden /> Back to Telegram
         </a>

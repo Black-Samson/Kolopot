@@ -12,6 +12,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { explorerAccountUrl, formatNgn, formatRateAsOf } from "@kolopot/core";
+import { GoalProgress } from "@/components/kolopot/goal-progress";
+import { InviteCard } from "@/components/kolopot/invite-card";
 import { TestTokenNote, periodText } from "@/components/kolopot/members";
 import { Money, NairaFirst } from "@/components/kolopot/money";
 import { Notice } from "@/components/kolopot/page-shell";
@@ -21,6 +23,7 @@ import { Progress } from "@/components/ui/progress";
 import { shortWallet, type CircleJson, type RateJson } from "@/lib/client/api";
 import { circlePayload } from "@/lib/server/circle-payload";
 import { parseKey, TxRefused } from "@/lib/server/tx";
+import { webUrl } from "@/lib/server/web-url";
 import { AutoRefresh } from "./auto-refresh";
 import { DashboardMembers } from "./dashboard-members";
 import { Timeline, TimelineSkeleton } from "./timeline";
@@ -43,7 +46,18 @@ export async function CircleDashboard({ params }: { params: Promise<{ circle: st
       <AutoRefresh everyMs={20_000} />
       <Header name={data.name} circle={c} rate={data.rate} testToken={data.testToken} address={address} />
 
+      <GoalProgress goal={data.goal} circle={c} />
+
       <QuickActions address={address} status={c.status} roundComplete={c.roundComplete} />
+
+      {c.status === "open" ? (
+        <InviteCard
+          name={data.name ?? "Savings circle"}
+          inviteUrl={`${webUrl()}/c/${address}/join`}
+          taken={c.members.length}
+          total={c.maxMembers}
+        />
+      ) : null}
 
       <section id="members" className="flex scroll-mt-4 flex-col gap-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Turn order</h2>

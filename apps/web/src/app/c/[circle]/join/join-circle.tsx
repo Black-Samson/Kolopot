@@ -1,10 +1,11 @@
 "use client";
 
 import { useWallet } from "@solana/wallet-adapter-react";
-import { Loader2, Send, Wallet } from "lucide-react";
+import { LayoutDashboard, Loader2, Send, Wallet } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { GoalProgress } from "@/components/kolopot/goal-progress";
 import { Members, periodText, TestTokenNote } from "@/components/kolopot/members";
 import { Money, NairaFirst, RateNote } from "@/components/kolopot/money";
 import { ActionBar, Notice, Panel } from "@/components/kolopot/page-shell";
@@ -76,6 +77,8 @@ export function JoinCircle({ botUsername }: { botUsername: string | null }) {
         </div>
       </Panel>
 
+      <GoalProgress goal={data.goal} circle={c} />
+
       <section className="flex flex-col gap-2">
         <h2 className="text-sm font-semibold text-muted-foreground">Turn order</h2>
         <Members circle={c} me={me} />
@@ -90,8 +93,12 @@ export function JoinCircle({ botUsername }: { botUsername: string | null }) {
               <span>
                 <span className="block font-semibold">You have seat {mySeat.slot + 1}.</span>
                 {c.status === "open"
-                  ? "Payments start once every seat is taken. The bot will tell the group."
-                  : "The circle has started. Use /pay in the group, or pay here."}
+                  ? data.hasChat
+                    ? "Payments start once every seat is taken. The bot will tell the group."
+                    : "Payments start once every seat is taken. Check back on the circle's page."
+                  : data.hasChat
+                    ? "The circle has started. Use /pay in the group, or pay here."
+                    : "The circle has started. Pay your share here."}
               </span>
             </span>
           </Notice>
@@ -100,7 +107,10 @@ export function JoinCircle({ botUsername }: { botUsername: string | null }) {
               <Wallet aria-hidden /> Pay my share
             </a>
           ) : null}
-          {botUsername ? (
+          <a href={`/c/${address}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
+            <LayoutDashboard aria-hidden /> Open the circle
+          </a>
+          {botUsername && data.hasChat ? (
             <a href={`https://t.me/${botUsername}`} className={buttonVariants({ variant: "outline", size: "lg" })}>
               <Send aria-hidden /> Go back to Telegram
             </a>
