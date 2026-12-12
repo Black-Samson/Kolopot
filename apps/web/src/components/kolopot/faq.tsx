@@ -8,7 +8,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 const FAQ: { q: string; a: ReactNode }[] = [
   {
     q: "What is Kolopot?",
-    a: "Kolopot runs an Ajo/Esusu savings circle from your Telegram group. Everyone puts in the same amount each round, and the whole pot goes to one member in turn, until everyone has received it once.",
+    a: "Kolopot runs an Ajo/Esusu savings circle from your Telegram group or from this website. Everyone puts in the same amount each round, and the whole pot goes to one member in turn, until everyone has received it once.",
   },
   {
     q: "Who holds the money?",
@@ -34,18 +34,36 @@ const FAQ: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Why USDC? And why show naira?",
-    a: "USDC is a digital dollar, so the amount each member pays stays the same in USDC. Because people think in naira, amounts are also shown in ₦ using the latest CoinGecko rate, with the time of that rate. It's the official exchange rate, not the street (P2P) rate. Naira values change as the exchange rate moves.",
+    a: "USDC is a digital dollar, so the amount each member pays stays the same in USDC. Because people think in naira, amounts are also shown in ₦ using the latest CoinGecko rate, with the time of that rate. It's the official exchange rate, not the street (P2P) rate. Naira values change as the exchange rate moves. Tap any converted amount to see the exact rate and where it came from.",
   },
   {
     q: "What do I need to use it?",
     a: (
       <>
-        Telegram and a Solana wallet such as Phantom or Solflare (set to Devnet for now). Link your wallet with{" "}
-        <code className="font-mono">/start</code> in a private chat with the bot, then send{" "}
-        <code className="font-mono">/faucet</code> to get 100 free test USDC, once a day. If your wallet has almost no SOL,
-        you also get a little test SOL for fees.
+        A Solana wallet such as Phantom or Solflare (set to Devnet for now). Telegram is optional: on the website, tap{" "}
+        <strong>Start on the web</strong>, connect your wallet and tap <strong>Get test money</strong> (once a day). In
+        Telegram, link your wallet with <code className="font-mono">/start</code> in a private chat with the bot, then send{" "}
+        <code className="font-mono">/faucet</code>. If your wallet has almost no SOL, you also get a little test SOL for fees.
       </>
     ),
+  },
+  {
+    q: "Can I start on the website and use Telegram later?",
+    a: (
+      <>
+        Yes. Create the circle on the website, then add the bot to your group and send{" "}
+        <code className="font-mono">/attach</code> with the circle&apos;s link. The bot checks on Solana that your linked
+        wallet created the circle before it attaches it.
+      </>
+    ),
+  },
+  {
+    q: "What is a private circle?",
+    a: "On this website, a private circle hides members' names and wallets from anyone who isn't in it; members see them after signing in with their wallet. Payments themselves are still public on Solana, because every Solana transaction is. Private payments on-chain are on our roadmap.",
+  },
+  {
+    q: "What does saving in naira (cNGN) mean?",
+    a: "cNGN is a naira stablecoin: 1 cNGN is designed to be worth ₦1. Circles that save in naira use a free test version on devnet. The value page shows how the real cNGN is trading on Solana right now, from CoinGecko, including when it is off its ₦1 peg.",
   },
   {
     q: "Does it cost anything?",
