@@ -41,6 +41,8 @@ interface Setup {
   faucet?: boolean;
   faucetResult?: FaucetResult;
   photoFails?: boolean;
+  profile?: { name: string; adminWallet: string } | null;
+  mints?: string[];
 }
 
 function setup(s: Setup = {}) {
@@ -79,6 +81,8 @@ function setup(s: Setup = {}) {
       return s.faucetResult ?? { ok: true, signature: "SIG", amount: 100_000_000n, mint: "M", solTopUpLamports: 0 };
     },
     explorerTxUrl: (sig) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`,
+    getCircleProfile: async () => s.profile ?? null,
+    groupMints: () => s.mints ?? [USDC],
   };
 
   const bot = createBot(core, {
@@ -394,6 +398,56 @@ describe("/devattach", () => {
     const t = setup({ devTools: true, chatAdmin: true, circle: null });
     await t.send(`/devattach ${CIRCLE}`);
     expect(t.sent[0]?.text).toContain("couldn't find");
+  });
+});
+
+describe("/attach", () => {
+  const WEB = { name: "Market Women", adminWallet: W.ada };
+  const open = () => activeCircle({ status: "open", currentRound: 0, members: [], seatsLeft: 3, waitingOn: [], nextRecipient: null });
+
+  it("explains usage without an address", async () => {
+    const t = setup({ chatRow: null, wallets: { [ADA]: W.ada } });
+    await t.send("/attach");
+    expect(t.sent[0]?.text).toContain("followed by your circle");
+  });
+
+  it("needs a linked wallet", async () => {
+    const t = setup({ chatRow: null });
+    await t.send(`/attach ${CIRCLE}`);
+    expect(t.sent[0]?.text).toContain("link your wallet");
+    expect(t.attached).toHaveLength(0);
+  });
+
+  it("only lets the on-chain admin attach", async () => {
+    const t = setup({ chatRow: null, circle: open(), wallets: { [ADA]: W.bayo }, profile: WEB });
+    await t.send(`/attach ${CIRCLE}`);
+    expect(t.sent[0]?.text).toContain("Only the person who started");
+    expect(t.attached).toHaveLength(0);
+  });
+
+  it("attaches a web circle by its link, using the saved name", async () => {
+    const t = setup({ chatRow: null, circle: open(), wallets: { [ADA]: W.ada }, profile: WEB });
+    await t.send(`/attach https://kolopot.example/c/${CIRCLE}/join`);
+    expect(t.attached).toEqual([{ circle: CIRCLE, chatId: GROUP, name: "Market Women", createdBy: ADA }]);
+    expect(t.sent[0]?.text).toContain("<b>Market Women</b> is now linked");
+    expect(t.sent[0]?.buttons[0]).toContain(`/c/${CIRCLE}/join`);
+  });
+
+  it("refuses a circle already attached to another group", async () => {
+    const t = setup({
+      chatRow: { circle: CIRCLE, chatId: -100999, name: "X", createdBy: 1, createdAt: new Date() },
+      circle: open(),
+      wallets: { [ADA]: W.ada },
+    });
+    await t.send(`/attach ${CIRCLE}`);
+    expect(t.sent[0]?.text).toContain("another group");
+    expect(t.attached).toHaveLength(0);
+  });
+
+  it("refuses circles that don't use USDC", async () => {
+    const t = setup({ chatRow: null, circle: open(), wallets: { [ADA]: W.ada }, mints: ["Other111111111111111111111111111111111111111"] });
+    await t.send(`/attach ${CIRCLE}`);
+    expect(t.sent[0]?.text).toContain("doesn't save in USDC");
   });
 });
 

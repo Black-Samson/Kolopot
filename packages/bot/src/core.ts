@@ -26,6 +26,10 @@ export interface BotCore {
   requestTestUsdc(wallet: string): Promise<FaucetResult>;
   /** Solana Explorer link for a transaction on the configured cluster. */
   explorerTxUrl(signature: string): string;
+  /** Name and admin saved when the circle was created on the website, or null. */
+  getCircleProfile(circle: string): Promise<{ name: string; adminWallet: string } | null>;
+  /** Token mints a circle may use to be attached to a group (USDC, and devnet test USDC). */
+  groupMints(): string[];
 }
 
 /** The real implementation, backed by @kolopot/core (reads env on first use). */
@@ -54,5 +58,13 @@ export function createCore(log: (msg: string) => void = console.error): BotCore 
     faucetEnabled: () => core.isFaucetConfigured(),
     requestTestUsdc: (wallet) => core.requestTestUsdc(wallet, { log }),
     explorerTxUrl: (signature) => core.explorerTxUrl(signature),
+    async getCircleProfile(circle) {
+      const p = await core.getCircleProfile(circle);
+      return p ? { name: p.name, adminWallet: p.adminWallet } : null;
+    },
+    groupMints() {
+      const { usdcMint, testUsdcMint } = core.getConfig().solana;
+      return [usdcMint.toBase58(), ...(testUsdcMint ? [testUsdcMint.toBase58()] : [])];
+    },
   };
 }

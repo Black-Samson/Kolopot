@@ -19,6 +19,7 @@ export interface CreateBotOptions {
 export const COMMANDS = [
   { command: "start", description: "Link your wallet" },
   { command: "newcircle", description: "Start a circle: name amount members weekly|monthly" },
+  { command: "attach", description: "Bring a circle you started on the website into this group" },
   { command: "join", description: "Take a seat in this group's circle" },
   { command: "pay", description: "Pay your share for this round" },
   { command: "status", description: "Who has paid and whose turn it is" },
@@ -184,6 +185,47 @@ export function createBot(core: BotCore, opts: CreateBotOptions): Bot {
         createUrl: links.create({ ...v, chatId: ctx.chat.id, createdBy: ctx.from!.id, wallet }),
       }),
     );
+  });
+
+  // ---------- /attach ----------
+  // Bring a circle created on the website into this group. Checked like /newcircle: the sender's
+  // linked wallet must be the circle's admin ON-CHAIN, the token must be USDC, and the group
+  // can't already have a running circle.
+  c.command("attach", async (ctx) => {
+    if (!isGroup(ctx)) return reply(ctx, M.GROUP_ONLY);
+    const arg = ctx.match.trim();
+    // Accept the bare address or any Kolopot link containing /c/<address>.
+    const address = /\/c\/([1-9A-HJ-NP-Za-km-z]{32,44})/.exec(arg)?.[1] ?? (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(arg) ? arg : null);
+    if (!address) return reply(ctx, M.ATTACH_USAGE);
+
+    const wallet = await core.getLinkedWallet(ctx.from!.id);
+    if (!wallet) return reply(ctx, M.needLinkedWallet(botName(ctx)));
+
+    let circle: CircleView | null;
+    try {
+      circle = await core.getCircle(address);
+    } catch {
+      circle = null; // not a valid address
+    }
+    if (!circle) return reply(ctx, M.ATTACH_NOT_FOUND);
+    if (circle.admin !== wallet) return reply(ctx, M.ATTACH_NOT_ADMIN);
+    if (!core.groupMints().includes(circle.mint)) return reply(ctx, M.ATTACH_WRONG_TOKEN);
+    if (circle.status === "completed") return reply(ctx, M.ATTACH_FINISHED);
+
+    const attached = await core.getChatForCircle(address);
+    if (attached && attached.chatId !== ctx.chat.id) return reply(ctx, M.ATTACH_OTHER_GROUP);
+    if (!attached) {
+      const existing = await core.getCircleForChat(ctx.chat.id);
+      if (existing && existing.circle !== address) {
+        const running = await core.getCircle(existing.circle);
+        if (running && running.status !== "completed") return reply(ctx, M.circleAlreadyRunning(existing.name));
+      }
+    }
+
+    const profile = await core.getCircleProfile(address);
+    const name = profile && profile.adminWallet === circle.admin ? profile.name : (attached?.name ?? null);
+    if (!attached) await core.attachCircleToChat({ circle: address, chatId: ctx.chat.id, name, createdBy: ctx.from!.id });
+    await reply(ctx, M.circleAttached({ name, circle, dashboardUrl: links.dashboard(address), joinUrl: links.join(address) }));
   });
 
   // ---------- /join ----------

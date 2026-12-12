@@ -138,12 +138,15 @@ export const HELP = msg(
     "/start: link your wallet (in a private chat with me)",
     "/newcircle <i>name amount members weekly|monthly</i>: start a circle in this group",
     "   e.g. <code>/newcircle Friends 10 5 weekly</code>",
+    "/attach <i>circle</i>: bring a circle you started on the website into this group",
     "/join: take a seat in this group's circle",
     "/pay: pay your share for this round",
     "/status: who has paid and whose turn it is",
     "/card: a picture of the circle's status to save and share",
     "/faucet: get 100 test USDC for trying Kolopot (devnet only)",
     "/help: this message",
+    "",
+    "No Telegram? Everything also works on the website: start a circle, share the invite link, pay and release the pot from your phone.",
   ].join("\n"),
 );
 
@@ -551,3 +554,27 @@ export function devDetached(name: string | null): Message {
 export const DEVATTACH_USAGE = msg(
   "Dev only. Attach an existing devnet circle to this group:\n<code>/devattach &lt;circle address&gt; [name]</code>",
 );
+
+// ---------- /attach ----------
+
+export const ATTACH_USAGE = msg(
+  "Send <code>/attach</code> followed by your circle's address or link, e.g. <code>/attach https://…/c/ABC…</code>. You'll find it on the circle's page or in My circles on the website.",
+);
+export const ATTACH_NOT_FOUND = msg("I couldn't find a Kolopot circle at that address.");
+export const ATTACH_NOT_ADMIN = msg(
+  "Only the person who started this circle can bring it into a group. Link the wallet that created it (send /start to me in a private chat), then try again.",
+);
+export const ATTACH_WRONG_TOKEN = msg("This circle doesn't save in USDC, so it can't be added to a group yet. It still works on the website.");
+export const ATTACH_FINISHED = msg("This circle has already finished, so there's nothing to follow in a group.");
+export const ATTACH_OTHER_GROUP = msg("This circle is already attached to another group.");
+
+export function circleAttached(input: { name: string | null; circle: CircleView; dashboardUrl: string; joinUrl: string }): Message {
+  const c = input.circle;
+  const where =
+    c.status === "open"
+      ? `${c.members.length} of ${c.maxMembers} seats taken. Members can send /join here, or use the invite link.`
+      : `Round ${c.currentRound + 1} of ${c.totalRounds}. I'll post payments here and remind people who haven't paid.`;
+  return msg(`${input.name ? `<b>${esc(input.name)}</b>` : "Your circle"} is now linked to this group ✅\n\n${where}\nUse /status any time.`, [
+    c.status === "open" ? { text: "Take a seat", url: input.joinUrl } : { text: "Open the circle", url: input.dashboardUrl },
+  ]);
+}
