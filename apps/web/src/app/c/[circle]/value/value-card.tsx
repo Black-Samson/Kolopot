@@ -18,6 +18,8 @@ import {
 import { TestTokenNote } from "@/components/kolopot/members";
 import { Notice } from "@/components/kolopot/page-shell";
 import { circleToken, isTestToken, ngnRate } from "@/lib/server/circle-json";
+import { DataSources } from "@/components/kolopot/data-sources";
+import { MarketCheck } from "./market-check";
 import { log } from "@/lib/server/telegram";
 import { parseKey, TxRefused } from "@/lib/server/tx";
 import { rateWindow } from "@/lib/server/value";
@@ -107,7 +109,10 @@ export async function ValueCard({ params }: { params: Promise<{ circle: string }
         </div>
       </section>
 
+      <MarketCheck ngnPerUsdc={rate?.ngnPerUsdc ?? null} />
+
       {isTestToken(circle) ? <TestTokenNote kind={token.kind} /> : null}
+      <DataSources />
     </div>
   );
 }
