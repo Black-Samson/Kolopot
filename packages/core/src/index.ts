@@ -16,3 +16,4 @@ export * from "./txlog";
 export * from "./faucet";
 export * from "./profiles";
 export * from "./tokens";
+export * from "./onchain";

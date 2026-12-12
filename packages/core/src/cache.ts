@@ -1,6 +1,7 @@
 // Cache for CoinGecko responses. Supabase table rate_cache (key, payload jsonb, fetched_at)
 // when Supabase is configured, otherwise in-process memory. A memory layer always sits in
 // front so a warm serverless instance doesn't hit the database on every request.
+import { createHash } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getConfig } from "./config";
 
@@ -121,4 +122,9 @@ export async function cached<T>(
     }
   }
   return entry;
+}
+
+/** Short fingerprint of a response (first 12 hex chars of SHA-256 of its JSON), to show which data a page used. */
+export function hashPayload(payload: unknown): string {
+  return createHash("sha256").update(JSON.stringify(payload)).digest("hex").slice(0, 12);
 }

@@ -2,7 +2,7 @@
 // the manually entered p2p_rates table. Nothing here invents or interpolates a value:
 // if data is missing, functions throw or return null so the UI can say it's unavailable.
 import { z } from "zod";
-import { cached, getSupabase, type CachedOptions } from "./cache";
+import { cached, getSupabase, hashPayload, type CachedOptions } from "./cache";
 import { COINGECKO_ATTRIBUTION, getCoinGeckoClient, type CoinGeckoClient } from "./coingecko";
 
 export const LIVE_RATES_TTL_MS = 60_000;
@@ -13,6 +13,8 @@ export interface RateMeta {
   /** When we fetched it from CoinGecko (may be earlier than now: cached). */
   fetchedAt: Date;
   attribution: typeof COINGECKO_ATTRIBUTION;
+  /** Fingerprint of the CoinGecko response this came from (see hashPayload). */
+  responseHash: string;
 }
 
 export interface AssetRate {
@@ -38,6 +40,7 @@ export interface UsdcNgnHistory extends RateMeta {
   points: HistoryPoint[];
   /** What was asked for, so the UI can label the window. */
   window: { days: number | "max" } | { from: Date; to: Date };
+  endpoint: { path: string; params: Record<string, string | number | boolean> };
 }
 
 export type HistoryQuery = { days: number | "max" } | { from: Date; to: Date };
@@ -47,7 +50,12 @@ export interface RatesDeps {
   cache?: CachedOptions;
 }
 
-const meta = (fetchedAt: Date): RateMeta => ({ source: "CoinGecko", fetchedAt, attribution: COINGECKO_ATTRIBUTION });
+const meta = (fetchedAt: Date, payload: unknown): RateMeta => ({
+  source: "CoinGecko",
+  fetchedAt,
+  attribution: COINGECKO_ATTRIBUTION,
+  responseHash: hashPayload(payload),
+});
 
 // ---------- live ----------
 
@@ -83,7 +91,7 @@ export async function getLiveRates(deps: RatesDeps = {}): Promise<LiveRates> {
     },
     deps.cache,
   );
-  return { ...meta(entry.fetchedAt), usdc: toAsset(entry.payload["usd-coin"]), sol: toAsset(entry.payload.solana) };
+  return { ...meta(entry.fetchedAt, entry.payload), usdc: toAsset(entry.payload["usd-coin"]), sol: toAsset(entry.payload.solana) };
 }
 
 // ---------- display currencies ----------
@@ -130,7 +138,7 @@ export async function getUsdcFiatRates(deps: RatesDeps = {}): Promise<UsdcFiatRa
   );
   const u = entry.payload["usd-coin"];
   return {
-    ...meta(entry.fetchedAt),
+    ...meta(entry.fetchedAt, entry.payload),
     perUsdc: { ngn: u.ngn, zar: u.zar, usd: u.usd, gbp: u.gbp, eur: u.eur },
     lastUpdatedAt: new Date(u.last_updated_at * 1000),
     endpoint: { path: "/simple/price", params: { ...FIAT_PARAMS } },
@@ -202,7 +210,11 @@ export async function getUsdcNgnHistory(q: HistoryQuery, deps: RatesDeps = {}): 
     deps.cache,
   );
 
-  return { ...meta(entry.fetchedAt), points: toHistoryPoints(entry.payload), window: q };
+  const endpoint: UsdcNgnHistory["endpoint"] =
+    "days" in q
+      ? { path: "/coins/usd-coin/market_chart", params: { vs_currency: "ngn", days: q.days, interval: "daily" } }
+      : { path: "/coins/usd-coin/market_chart/range", params: { vs_currency: "ngn", from: unix(q.from), to: unix(q.to) } };
+  return { ...meta(entry.fetchedAt, entry.payload), points: toHistoryPoints(entry.payload), window: q, endpoint };
 }
 
 // ---------- P2P (manual only) ----------
@@ -288,7 +300,7 @@ export async function getCngnPeg(deps: RatesDeps = {}): Promise<CngnPeg> {
   );
   const c = entry.payload["compliant-naira"];
   return {
-    ...meta(entry.fetchedAt),
+    ...meta(entry.fetchedAt, entry.payload),
     ngnPerCngn: c.ngn,
     usdPerCngn: c.usd,
     lastUpdatedAt: new Date(c.last_updated_at * 1000),
