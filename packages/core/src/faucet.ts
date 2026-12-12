@@ -260,26 +260,36 @@ export function faucetProofMessage(wallet: string, issuedAt: string): string {
 
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 
-/** Check a signed faucet message: right wallet, recent, valid ed25519 signature. */
-export function verifyFaucetProof(
-  wallet: string,
-  proof: { issuedAt: string; signature: string },
-  now: Date = new Date(),
-): boolean {
-  const t = Date.parse(proof.issuedAt);
-  if (Number.isNaN(t) || Math.abs(now.getTime() - t) > FAUCET_PROOF_MAX_AGE_MS) return false;
+/** Did `wallet` sign exactly `message` (wallet signMessage: raw ed25519 over UTF-8)? */
+export function verifyWalletMessage(wallet: string, message: string, signatureB64: string): boolean {
   try {
     const key = createPublicKey({
       key: Buffer.concat([ED25519_SPKI_PREFIX, new PublicKey(wallet).toBuffer()]),
       format: "der",
       type: "spki",
     });
-    const sig = Buffer.from(proof.signature, "base64");
+    const sig = Buffer.from(signatureB64, "base64");
     if (sig.length !== 64) return false;
-    return cryptoVerify(null, Buffer.from(faucetProofMessage(wallet, proof.issuedAt)), key, sig);
+    return cryptoVerify(null, Buffer.from(message), key, sig);
   } catch {
     return false;
   }
+}
+
+/** Is `issuedAt` within `maxAgeMs` of now (either side, for small clock differences)? */
+export function isFreshIssuedAt(issuedAt: string, maxAgeMs: number, now: Date = new Date()): boolean {
+  const t = Date.parse(issuedAt);
+  return !Number.isNaN(t) && Math.abs(now.getTime() - t) <= maxAgeMs;
+}
+
+/** Check a signed faucet message: right wallet, recent, valid ed25519 signature. */
+export function verifyFaucetProof(
+  wallet: string,
+  proof: { issuedAt: string; signature: string },
+  now: Date = new Date(),
+): boolean {
+  if (!isFreshIssuedAt(proof.issuedAt, FAUCET_PROOF_MAX_AGE_MS, now)) return false;
+  return verifyWalletMessage(wallet, faucetProofMessage(wallet, proof.issuedAt), proof.signature);
 }
 
 export interface FaucetIpStore {
