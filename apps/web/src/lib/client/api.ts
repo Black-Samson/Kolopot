@@ -37,9 +37,30 @@ export interface CircleJson {
   roundStartedAt: string | null;
 }
 
+export type GoalCategory = "rent" | "school_fees" | "business" | "wedding" | "other";
+
+export const GOAL_CATEGORY_LABELS: Record<GoalCategory, string> = {
+  rent: "Rent",
+  school_fees: "School fees",
+  business: "Business",
+  wedding: "Wedding",
+  other: "Other",
+};
+
+export interface GoalJson {
+  label: string | null;
+  category: GoalCategory | null;
+  /** YYYY-MM-DD */
+  targetDate: string | null;
+}
+
 export interface CirclePayload {
   circle: CircleJson;
   name: string | null;
+  goal: GoalJson | null;
+  isPrivate: boolean;
+  /** Attached to a Telegram group. */
+  hasChat: boolean;
   rate: RateJson | null;
   testToken: boolean;
   faucetEnabled: boolean;

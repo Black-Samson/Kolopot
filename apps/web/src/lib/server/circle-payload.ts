@@ -1,5 +1,5 @@
 import "server-only";
-import { getChatForCircle, getCircle, getConfig, getUsernamesForWallets, isFaucetConfigured, type CircleView } from "@kolopot/core";
+import { getChatForCircle, getCircle, getCircleProfile, getConfig, getUsernamesForWallets, isFaucetConfigured, type CircleView } from "@kolopot/core";
 import { isTestToken, ngnRate } from "./circle-json";
 import { log } from "./telegram";
 
@@ -7,14 +7,20 @@ import { log } from "./telegram";
 export async function circlePayload(address: string) {
   const circle = await getCircle(address);
   if (!circle) return null;
-  const [chat, names, rate] = await Promise.all([
+  const [chat, profileRow, names, rate] = await Promise.all([
     getChatForCircle(address).catch((e: unknown) => (log(`chat lookup: ${String(e)}`), null)),
+    getCircleProfile(address).catch((e: unknown) => (log(`profile lookup: ${String(e)}`), null)),
     getUsernamesForWallets(circle.members.map((m) => m.wallet)).catch(() => new Map<string, string>()),
     ngnRate(),
   ]);
+  // A profile only counts if it names the circle's real (on-chain) admin.
+  const profile = profileRow && profileRow.adminWallet === circle.admin ? profileRow : null;
   return {
     circle: toCircleJson(circle, names),
-    name: chat?.name ?? null,
+    name: chat?.name ?? profile?.name ?? null,
+    goal: profile?.goal ?? null,
+    isPrivate: profile?.isPrivate ?? false,
+    hasChat: chat !== null,
     rate,
     testToken: isTestToken(circle),
     // The faucet only helps if it mints this circle's token.

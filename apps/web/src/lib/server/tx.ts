@@ -59,7 +59,7 @@ export function parseKey(v: string, what = "address"): PublicKey {
 const MIN_FEE_LAMPORTS = 0.003 * LAMPORTS_PER_SOL;
 const faucetHint = () => (isFaucetConfigured() ? " Tap “Get 100 test USDC” to get some." : "");
 
-async function needSol(account: PublicKey, lamports = MIN_FEE_LAMPORTS) {
+export async function needSol(account: PublicKey, lamports = MIN_FEE_LAMPORTS) {
   if ((await getConnection().getBalance(account)) < lamports) {
     throw new TxRefused(
       `Your wallet needs a little SOL for the network fee (about ${(lamports / LAMPORTS_PER_SOL).toFixed(3)} SOL).` +
