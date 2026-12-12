@@ -73,10 +73,15 @@ const FAQ: { q: string; a: ReactNode }[] = [
 
 export function Faq() {
   return (
-    <section aria-labelledby="faq" className="flex flex-col gap-2">
-      <h2 id="faq" className="text-lg font-bold">
-        Frequently asked questions
-      </h2>
+    <section aria-labelledby="faq" className="grid gap-4 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)] lg:gap-12">
+      <div className="flex flex-col gap-2">
+        <h2 id="faq" className="text-2xl font-bold lg:text-3xl">
+          Frequently asked questions
+        </h2>
+        <p className="max-w-sm text-muted-foreground">
+          The short answers. Everything here is checked against how Kolopot actually works today.
+        </p>
+      </div>
       {/* No defaultValue: every question starts closed. */}
       <Accordion type="single" collapsible className="border-t">
         {FAQ.map(({ q, a }, i) => (
