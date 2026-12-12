@@ -26,6 +26,7 @@ import {
 } from "@solana/web3.js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import bs58 from "bs58";
+import { createHmac, createPublicKey, verify as cryptoVerify } from "node:crypto";
 import { getSupabase } from "./cache";
 import { getConnection } from "./circles";
 import { getConfig } from "./config";
@@ -221,4 +222,130 @@ export async function requestTestUsdc(wallet: string, deps: FaucetDeps = {}): Pr
     await claims.release(wallet).catch(() => undefined);
     throw e;
   }
+}
+
+// ---------- web faucet for wallets not linked to Telegram ----------
+//
+// The website can't rely on a Telegram link, so a wallet proves it's yours by signing a short
+// message, and each IP address (stored only as a salted hash) gets FAUCET_CLAIMS_PER_IP claims
+// per cooldown on top of the per-wallet limit (a few, so a family or a demo with 3 phones on
+// one Wi-Fi still works). Without the IP limit anyone could make throwaway wallets and
+// drain the faucet's devnet SOL.
+
+export const FAUCET_PROOF_MAX_AGE_MS = 5 * 60 * 1000;
+export const FAUCET_CLAIMS_PER_IP = 5;
+
+/** The exact text the wallet signs. */
+export function faucetProofMessage(wallet: string, issuedAt: string): string {
+  return `Kolopot devnet faucet\nWallet: ${wallet}\nTime: ${issuedAt}\nThis only proves the wallet is yours. It costs nothing.`;
+}
+
+const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
+
+/** Check a signed faucet message: right wallet, recent, valid ed25519 signature. */
+export function verifyFaucetProof(
+  wallet: string,
+  proof: { issuedAt: string; signature: string },
+  now: Date = new Date(),
+): boolean {
+  const t = Date.parse(proof.issuedAt);
+  if (Number.isNaN(t) || Math.abs(now.getTime() - t) > FAUCET_PROOF_MAX_AGE_MS) return false;
+  try {
+    const key = createPublicKey({
+      key: Buffer.concat([ED25519_SPKI_PREFIX, new PublicKey(wallet).toBuffer()]),
+      format: "der",
+      type: "spki",
+    });
+    const sig = Buffer.from(proof.signature, "base64");
+    if (sig.length !== 64) return false;
+    return cryptoVerify(null, Buffer.from(faucetProofMessage(wallet, proof.issuedAt)), key, sig);
+  } catch {
+    return false;
+  }
+}
+
+export interface FaucetIpStore {
+  claim(ipHash: string, cooldownSeconds: number): Promise<boolean>;
+  release(ipHash: string): Promise<void>;
+}
+
+export function createMemoryFaucetIpStore(now: () => Date = () => new Date()): FaucetIpStore {
+  const claims = new Map<string, Date>();
+  return {
+    async claim(ip, cooldownSeconds) {
+      const last = claims.get(ip);
+      if (last && now().getTime() - last.getTime() < cooldownSeconds * 1000) return false;
+      claims.set(ip, now());
+      return true;
+    },
+    async release(ip) {
+      claims.delete(ip);
+    },
+  };
+}
+
+export function createSupabaseFaucetIpStore(db: SupabaseClient): FaucetIpStore {
+  return {
+    async claim(ipHash, cooldownSeconds) {
+      const { data, error } = await db.rpc("kolopot_claim_faucet_ip", { p_ip_hash: ipHash, p_cooldown_seconds: cooldownSeconds });
+      if (error) throw new Error(`kolopot_claim_faucet_ip failed: ${error.message}`);
+      return data === true;
+    },
+    async release(ipHash) {
+      const { error } = await db.from("faucet_ip_claims").delete().eq("ip_hash", ipHash);
+      if (error) throw new Error(`faucet_ip_claims delete failed: ${error.message}`);
+    },
+  };
+}
+
+/** Salted hash of an IP address; the salt comes from a server secret, so hashes can't be reversed by lookup. */
+export function hashIp(ip: string, salt: string): string {
+  return createHmac("sha256", salt).update(`kolopot:faucet-ip:v1:${ip}`).digest("base64url");
+}
+
+export type WebFaucetResult = FaucetResult | { ok: false; reason: "needs_proof" | "bad_proof" | "ip_cooldown"; message: string };
+
+/**
+ * Website faucet. Telegram-linked wallets: same as /faucet. Other wallets: need a signed
+ * proof, and the IP gets one claim per cooldown too. Same 24 h per-wallet limit either way.
+ */
+export async function requestTestUsdcWeb(
+  input: { wallet: string; ip: string; proof?: { issuedAt: string; signature: string } },
+  deps: FaucetDeps & { ipClaims?: FaucetIpStore; ipSalt?: string } = {},
+): Promise<WebFaucetResult> {
+  const linked = await (deps.isLinked ?? isWalletLinked)(input.wallet).catch(() => false);
+  if (linked) return requestTestUsdc(input.wallet, deps);
+  if (!input.proof) return { ok: false, reason: "needs_proof", message: "Approve the sign-in message in your wallet to get test tokens." };
+  if (!verifyFaucetProof(input.wallet, input.proof)) {
+    return { ok: false, reason: "bad_proof", message: "We couldn't check that signature. Please try again." };
+  }
+  const salt = deps.ipSalt ?? getConfig().supabase?.serviceRoleKey;
+  if (!salt) return fail("disabled");
+  const ipClaims =
+    deps.ipClaims ??
+    (() => {
+      const db = getSupabase();
+      if (!db) throw new Error("The faucet needs Supabase.");
+      return createSupabaseFaucetIpStore(db);
+    })();
+  // One row per (IP, slot): the IP is allowed FAUCET_CLAIMS_PER_IP claims per cooldown.
+  let ipHash: string | null = null;
+  for (let slot = 0; slot < FAUCET_CLAIMS_PER_IP && !ipHash; slot++) {
+    const h = hashIp(`${input.ip}#${slot}`, salt);
+    if (await ipClaims.claim(h, FAUCET_COOLDOWN_SECONDS)) ipHash = h;
+  }
+  if (!ipHash) {
+    return {
+      ok: false,
+      reason: "ip_cooldown",
+      message: "This network has had its test tokens for today. Link your wallet in Telegram for your own daily limit, or try again tomorrow.",
+    };
+  }
+  const claimed = ipHash;
+  const r = await requestTestUsdc(input.wallet, { ...deps, isLinked: async () => true }).catch(async (e: unknown) => {
+    await ipClaims.release(claimed).catch(() => undefined);
+    throw e;
+  });
+  if (!r.ok) await ipClaims.release(claimed).catch(() => undefined);
+  return r;
 }
