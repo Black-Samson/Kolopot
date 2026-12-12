@@ -11,8 +11,8 @@ import { botUsername } from "@/lib/server/web-url";
 const GITHUB_URL = "https://github.com/Black-Samson/Kolopot";
 
 const STEPS: { Icon: LucideIcon; title: string; text: string }[] = [
-  { Icon: Users, title: "Start a circle in your group", text: "Send /newcircle. Pick the amount in naira, how many people, weekly or monthly." },
-  { Icon: Wallet, title: "Everyone pays their share", text: "From their own wallet. The bot shows who has paid and who it's waiting on." },
+  { Icon: Users, title: "Start a circle", text: "On the web, or with /newcircle in your Telegram group. Pick the amount in naira, how many people, weekly or monthly." },
+  { Icon: Wallet, title: "Everyone pays their share", text: "From their own wallet. Everyone sees who has paid and who it's waiting on." },
   { Icon: HandCoins, title: "The pot goes to this round's member", text: "In the order people joined. Then the next round starts." },
 ];
 
