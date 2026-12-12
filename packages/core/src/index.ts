@@ -14,3 +14,4 @@ export * from "./value";
 export * from "./reminders";
 export * from "./txlog";
 export * from "./faucet";
+export * from "./profiles";
