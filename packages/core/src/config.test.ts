@@ -18,10 +18,26 @@ describe("parseConfig", () => {
       SUPABASE_SERVICE_ROLE_KEY: "your_service_role_key_here",
     });
     expect(c.solana.rpcUrl).toBe("https://api.devnet.solana.com");
-    expect(c.coingecko.baseUrl).toBe("https://pro-api.coingecko.com/api/v3");
-    expect(c.coingecko.apiKeyHeader).toBe("x-cg-pro-api-key");
+    // No key: falls back to the public endpoint automatically (judges can run it keyless).
+    expect(c.coingecko.plan).toBe("public");
+    expect(c.coingecko.baseUrl).toBe("https://api.coingecko.com/api/v3");
     expect(c.coingecko.apiKey).toBeUndefined();
     expect(c.supabase).toBeNull();
+  });
+
+  it("uses the Pro endpoint and header when a key is set", () => {
+    const c = parseConfig({ ...base, COINGECKO_API_KEY: "CG-realLookingKey" });
+    expect(c.coingecko.plan).toBe("pro");
+    expect(c.coingecko.baseUrl).toBe("https://pro-api.coingecko.com/api/v3");
+    expect(c.coingecko.apiKeyHeader).toBe("x-cg-pro-api-key");
+    const demo = parseConfig({
+      ...base,
+      COINGECKO_API_KEY: "CG-demo",
+      COINGECKO_BASE_URL: "https://api.coingecko.com/api/v3",
+      COINGECKO_API_KEY_HEADER: "x-cg-demo-api-key",
+    });
+    expect(demo.coingecko.plan).toBe("demo");
+    expect(demo.coingecko.apiKeyHeader).toBe("x-cg-demo-api-key");
   });
 
   it("enables Supabase only when both URL and key are set", () => {

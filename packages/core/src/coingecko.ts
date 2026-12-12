@@ -133,6 +133,8 @@ export function getCoinGeckoClient(): CoinGeckoClient {
       baseUrl: coingecko.baseUrl,
       apiKeyHeader: coingecko.apiKeyHeader,
       apiKey: coingecko.apiKey,
+      // The public (keyless) endpoint allows far fewer calls: stay under it. Caching does the rest.
+      maxPerMinute: coingecko.plan === "public" ? 20 : 250,
     });
   }
   return defaultClient;

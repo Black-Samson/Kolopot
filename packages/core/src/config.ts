@@ -87,6 +87,12 @@ export interface CoreConfig {
   /** Devnet faucet signer. null unless FAUCET_SECRET_KEY is set. Never log it. */
   faucet: { secretKey: string } | null;
   coingecko: {
+    /**
+     * "pro": our Analyst key on pro-api.coingecko.com. "demo": a demo key. "public": no key at
+     * all (judges can run Kolopot without one): the public endpoint, a lower request budget,
+     * and no on-chain (GeckoTerminal) endpoints, which need a key.
+     */
+    plan: "pro" | "demo" | "public";
     baseUrl: string;
     apiKeyHeader: string;
     /** Never log or return this. */
@@ -120,13 +126,21 @@ export function parseConfig(env: Record<string, string | undefined>): CoreConfig
       testCngnMint: e.NEXT_PUBLIC_TEST_CNGN_MINT ? new PublicKey(e.NEXT_PUBLIC_TEST_CNGN_MINT) : null,
     },
     faucet: e.FAUCET_SECRET_KEY ? { secretKey: e.FAUCET_SECRET_KEY } : null,
-    coingecko: {
-      baseUrl: e.COINGECKO_BASE_URL.replace(/\/+$/, ""),
-      apiKeyHeader: e.COINGECKO_API_KEY_HEADER,
-      apiKey: e.COINGECKO_API_KEY,
-    },
+    coingecko: coingeckoConfig(e.COINGECKO_BASE_URL, e.COINGECKO_API_KEY_HEADER, e.COINGECKO_API_KEY),
     supabase: supabaseConfig(e.SUPABASE_URL, e.SUPABASE_SERVICE_ROLE_KEY ?? e.SUPABASE_SECRET_KEY),
   };
+}
+
+export const COINGECKO_PUBLIC_BASE_URL = "https://api.coingecko.com/api/v3";
+
+/**
+ * Keyless fallback: with no API key, the Pro base URL can't work, so use the public endpoint
+ * automatically (and no key header). With a key, use what's configured.
+ */
+function coingeckoConfig(baseUrl: string, header: string, key: string | undefined): CoreConfig["coingecko"] {
+  const url = baseUrl.replace(/\/+$/, "");
+  if (!key) return { plan: "public", baseUrl: url.includes("pro-api.") ? COINGECKO_PUBLIC_BASE_URL : url, apiKeyHeader: header, apiKey: undefined };
+  return { plan: url.includes("pro-api.") ? "pro" : "demo", baseUrl: url, apiKeyHeader: header, apiKey: key };
 }
 
 function supabaseConfig(url: string | undefined, key: string | undefined): CoreConfig["supabase"] {
