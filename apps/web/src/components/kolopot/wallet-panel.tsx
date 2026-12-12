@@ -105,9 +105,12 @@ export function WalletPanel({
   }
 
   return (
-    <div className="flex flex-col gap-2 text-sm text-muted-foreground">
-      <p>No Solana wallet found in this browser. Install Phantom or Solflare, then reload this page.</p>
-      <div className="flex gap-2">
+    <div className="flex flex-col gap-3 rounded-xl border bg-card p-5 text-sm text-muted-foreground shadow-xs">
+      <p>
+        <span className="block font-heading text-base font-semibold text-foreground">Connect a wallet</span>
+        No Solana wallet found in this browser. Install Phantom or Solflare, then reload this page.
+      </p>
+      <div className="flex flex-wrap gap-2">
         <a href="https://phantom.com/download" target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline" })}>
           Get Phantom
         </a>
