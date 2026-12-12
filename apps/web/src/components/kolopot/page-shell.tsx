@@ -1,6 +1,8 @@
 import { HandCoins } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { CurrencyPicker } from "./currency-picker";
 import { SolanaProviders } from "./providers";
 
 /** The Kolopot wordmark: a small green tile with the coins-in-hand mark. */
@@ -24,7 +26,12 @@ export function PageShell({ title, subtitle, children }: { title?: string; subti
     <SolanaProviders>
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         <header className="flex flex-col gap-4 pb-1">
-          <Brand />
+          <div className="flex items-center justify-between gap-3">
+            <Link href="/" aria-label="Kolopot home">
+              <Brand />
+            </Link>
+            <CurrencyPicker />
+          </div>
           {title ? (
             <div className="flex flex-col gap-1">
               <h1 className="text-2xl font-bold">{title}</h1>

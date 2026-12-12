@@ -11,11 +11,11 @@ import {
   Wallet,
   type LucideIcon,
 } from "lucide-react";
-import { explorerAccountUrl, formatNgn, formatRateAsOf } from "@kolopot/core";
+import { explorerAccountUrl } from "@kolopot/core";
 import { GoalProgress } from "@/components/kolopot/goal-progress";
 import { InviteCard } from "@/components/kolopot/invite-card";
 import { TestTokenNote, periodText } from "@/components/kolopot/members";
-import { Money, NairaFirst } from "@/components/kolopot/money";
+import { Money, NairaFirst, RateLine } from "@/components/kolopot/money";
 import { Notice } from "@/components/kolopot/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -221,18 +221,6 @@ function StatusBadge({ status }: { status: CircleJson["status"] }) {
 }
 
 /** "1 USDC = ₦1,355.52 · rate as of … · Data provided by CoinGecko". */
-export function RateLine({ rate }: { rate: RateJson | null }) {
-  if (!rate) return <p className="text-xs text-muted-foreground">₦ rate unavailable right now, so naira values are hidden.</p>;
-  return (
-    <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-      ₦ at {formatNgn(rate.ngnPerUsdc)} per USDC, {formatRateAsOf(new Date(rate.asOf))} ·{" "}
-      <a href={rate.attribution.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-        {rate.attribution.text}
-      </a>
-    </p>
-  );
-}
-
 export function DashboardSkeleton() {
   return (
     <div className="flex flex-col gap-4" aria-busy="true">

@@ -3,8 +3,12 @@
 
 export interface RateJson {
   ngnPerUsdc: number;
+  /** 1 USDC in each display currency CoinGecko returned (NGN always present). */
+  perUsdc?: Partial<Record<"ngn" | "zar" | "usd" | "gbp" | "eur", number>>;
   asOf: string;
   attribution: { text: string; url: string };
+  /** The CoinGecko call behind this rate and when we fetched it. */
+  source?: { endpoint: string; params: Record<string, string | boolean>; fetchedAt: string };
 }
 
 export interface MemberJson {

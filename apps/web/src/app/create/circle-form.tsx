@@ -177,7 +177,7 @@ export function CircleForm({ onChange }: { onChange: (s: FormSettings | null) =>
             {rate ? (
               <div className="text-xs leading-relaxed text-muted-foreground tabular-nums">
                 <p>1 USDC = {formatNgn(rate.ngnPerUsdc)}</p>
-                <RateNote rate={rate} />
+                <RateNote rate={rate} currency="ngn" />
               </div>
             ) : rateLoaded ? (
               <Notice>The naira rate is unavailable right now, so please enter the amount in USDC.</Notice>

@@ -1,15 +1,27 @@
-import { formatNgn, formatRateAsOf, formatUsdcWithUnit, usdcToNgn } from "@kolopot/core/format";
+"use client";
+
+import { formatRateAsOf, formatUsdcWithUnit } from "@kolopot/core/format";
 import type { RateJson } from "@/lib/client/api";
+import { currencySymbol, fmt, toDisplay, useDisplayCurrency, type DisplayCurrency } from "@/lib/client/currency";
 import { cn } from "@/lib/utils";
 
-/** "10.00 USDC" with "≈ ₦13,555.20" under it, or a clear "₦ value unavailable". */
+// Amounts are USDC on-chain. Alongside, we show the value in the visitor's chosen currency
+// (₦ by default) at CoinGecko's rate. Without a rate we say it's unavailable: never a guess.
+
+function useFiat(rate: RateJson | null) {
+  const want = useDisplayCurrency();
+  return (base: bigint) => (rate ? toDisplay(base, rate, want) : null);
+}
+
+/** "10.00 USDC" with "≈ ₦13,555.20" under it, or a clear "value unavailable". */
 export function Money({ base, rate, big = false, inline = false }: { base: string; rate: RateJson | null; big?: boolean; inline?: boolean }) {
   const amount = BigInt(base);
+  const fiat = useFiat(rate)(amount);
   if (inline) {
     return (
       <span className="font-semibold text-foreground tabular-nums">
         {formatUsdcWithUnit(amount)}
-        {rate ? ` (≈ ${formatNgn(usdcToNgn(amount, rate.ngnPerUsdc))})` : ""}
+        {fiat ? ` (≈ ${fmt(fiat.value, fiat.code)})` : ""}
       </span>
     );
   }
@@ -19,27 +31,28 @@ export function Money({ base, rate, big = false, inline = false }: { base: strin
         {formatUsdcWithUnit(amount)}
       </span>
       <span className="text-sm text-muted-foreground tabular-nums">
-        {rate ? `≈ ${formatNgn(usdcToNgn(amount, rate.ngnPerUsdc))}` : "₦ value unavailable right now"}
+        {fiat ? `≈ ${fmt(fiat.value, fiat.code)}` : "Local value unavailable right now"}
       </span>
     </span>
   );
 }
 
 /**
- * Naira first, big; the exact USDC underneath. For pot cards and headline amounts.
- * Without a rate, USDC moves up and the ₦ line says it's unavailable (never a made-up number).
+ * Local currency first, big (₦ by default); the exact USDC underneath. For pot cards and
+ * headline amounts. Without a rate, USDC moves up and the line under it says it's unavailable.
  */
 export function NairaFirst({ base, rate, size = "xl" }: { base: string; rate: RateJson | null; size?: "xl" | "lg" | "md" }) {
   const amount = BigInt(base);
+  const fiat = useFiat(rate)(amount);
   const big = cn(
     "font-heading font-bold tracking-tight tabular-nums leading-none",
     size === "xl" ? "text-[2.5rem]" : size === "lg" ? "text-3xl" : "text-xl",
   );
-  if (!rate) {
+  if (!fiat) {
     return (
       <span className="flex flex-col gap-1.5">
         <span className={big}>{formatUsdcWithUnit(amount)}</span>
-        <span className="text-sm text-muted-foreground">₦ value unavailable right now</span>
+        <span className="text-sm text-muted-foreground">Local value unavailable right now</span>
       </span>
     );
   }
@@ -47,7 +60,7 @@ export function NairaFirst({ base, rate, size = "xl" }: { base: string; rate: Ra
     <span className="flex flex-col gap-1.5">
       <span className={big}>
         <span className="sr-only">About </span>
-        {formatNgn(usdcToNgn(amount, rate.ngnPerUsdc))}
+        {fmt(fiat.value, fiat.code)}
       </span>
       <span className="text-sm font-medium text-muted-foreground tabular-nums">{formatUsdcWithUnit(amount)}</span>
     </span>
@@ -63,23 +76,36 @@ export function CoinGeckoLink({ rate }: { rate: RateJson }) {
   );
 }
 
-/** Rate time + CoinGecko attribution. Shown wherever a ₦ value from CoinGecko is shown. */
-export function RateNote({ rate, className }: { rate: RateJson | null; className?: string }) {
+/** Rate time + CoinGecko attribution. Shown wherever a CoinGecko value is shown. */
+export function RateNote({ rate, className, currency }: { rate: RateJson | null; className?: string; currency?: DisplayCurrency }) {
+  const chosen = useDisplayCurrency();
   if (!rate) return null;
   return (
     <p className={cn("text-xs leading-relaxed text-muted-foreground", className)}>
-      ₦ {formatRateAsOf(new Date(rate.asOf))} · <CoinGeckoLink rate={rate} />
+      {currencySymbol(currency ?? chosen)} {formatRateAsOf(new Date(rate.asOf))} · <CoinGeckoLink rate={rate} />
+    </p>
+  );
+}
+
+/** "1 USDC = ₦1,368.16, rate as of … · Data provided by CoinGecko", in the chosen currency. */
+export function RateLine({ rate }: { rate: RateJson | null }) {
+  const want = useDisplayCurrency();
+  if (!rate) return <p className="text-xs text-muted-foreground">Exchange rate unavailable right now, so local values are hidden.</p>;
+  const one = toDisplay(1_000_000n, rate, want);
+  return (
+    <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
+      1 USDC = {fmt(one.perUsdc, one.code)}, {formatRateAsOf(new Date(rate.asOf))} · <CoinGeckoLink rate={rate} />
     </p>
   );
 }
 
 /** Under a Pay button: "≈ ₦4,993.36 · rate as of … · Data provided by CoinGecko". */
 export function PayAmountNote({ base, rate }: { base: string; rate: RateJson | null }) {
-  if (!rate) return <p className="text-center text-xs text-muted-foreground">₦ value unavailable right now</p>;
+  const fiat = useFiat(rate)(BigInt(base));
+  if (!rate || !fiat) return <p className="text-center text-xs text-muted-foreground">Local value unavailable right now</p>;
   return (
     <p className="text-center text-xs leading-relaxed text-muted-foreground tabular-nums">
-      ≈ {formatNgn(usdcToNgn(BigInt(base), rate.ngnPerUsdc))} · {formatRateAsOf(new Date(rate.asOf))} ·{" "}
-      <CoinGeckoLink rate={rate} />
+      ≈ {fmt(fiat.value, fiat.code)} · {formatRateAsOf(new Date(rate.asOf))} · <CoinGeckoLink rate={rate} />
     </p>
   );
 }
