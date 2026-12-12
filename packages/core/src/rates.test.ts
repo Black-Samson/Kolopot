@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMemoryStore } from "./cache";
 import type { CoinGeckoClient } from "./coingecko";
-import { getLiveRates, getUsdcNgnHistory, toHistoryPoints } from "./rates";
+import { getLiveRates, getUsdcFiatRates, getUsdcNgnHistory, toHistoryPoints } from "./rates";
 
 const fakeClient = (body: unknown) => {
   const get = vi.fn(async () => body);
@@ -32,6 +32,23 @@ describe("getLiveRates", () => {
   it("throws instead of inventing a value when NGN is missing", async () => {
     const { client } = fakeClient({ "usd-coin": { usd: 1, last_updated_at: 1 }, solana: { usd: 1, last_updated_at: 1 } });
     await expect(getLiveRates({ client, cache: cache() })).rejects.toThrow(/missing or malformed/);
+  });
+});
+
+describe("getUsdcFiatRates", () => {
+  it("asks for the supported display currencies and keeps the endpoint for attribution", async () => {
+    const { client, get } = fakeClient({
+      "usd-coin": { ngn: 1368.16, zar: 17.4, usd: 1, gbp: 0.75, eur: 0.86, last_updated_at: 1_765_500_000 },
+    });
+    const r = await getUsdcFiatRates({ client, cache: cache() });
+    expect(get).toHaveBeenCalledWith("/simple/price", { ids: "usd-coin", vs_currencies: "ngn,zar,usd,gbp,eur", include_last_updated_at: true });
+    expect(r.perUsdc).toEqual({ ngn: 1368.16, zar: 17.4, usd: 1, gbp: 0.75, eur: 0.86 });
+    expect(r.endpoint.path).toBe("/simple/price");
+  });
+
+  it("throws rather than guess when a currency is missing", async () => {
+    const { client } = fakeClient({ "usd-coin": { ngn: 1, usd: 1, last_updated_at: 1 } });
+    await expect(getUsdcFiatRates({ client, cache: cache() })).rejects.toThrow(/missing or malformed/);
   });
 });
 

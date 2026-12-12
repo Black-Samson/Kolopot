@@ -107,3 +107,19 @@ export function parseNgn(input: string): number | null {
   const n = Number(s);
   return n > 0 ? n : null;
 }
+
+/** Display currencies (codes in CoinGecko's lowercase form). See rates.ts DISPLAY_CURRENCIES. */
+export type FiatCode = "ngn" | "zar" | "usd" | "gbp" | "eur";
+
+const fiatFormatters = new Map<FiatCode, Intl.NumberFormat>();
+
+/** 1447.92, "ngn" → "₦1,447.92"; 17.4, "zar" → "R17.40"; 0.75, "gbp" → "£0.75". */
+export function formatFiat(value: number, code: FiatCode): string {
+  if (code === "ngn") return formatNgn(value);
+  let f = fiatFormatters.get(code);
+  if (!f) {
+    f = new Intl.NumberFormat("en-NG", { style: "currency", currency: code.toUpperCase(), currencyDisplay: "narrowSymbol" });
+    fiatFormatters.set(code, f);
+  }
+  return f.format(value);
+}

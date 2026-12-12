@@ -86,6 +86,57 @@ export async function getLiveRates(deps: RatesDeps = {}): Promise<LiveRates> {
   return { ...meta(entry.fetchedAt), usdc: toAsset(entry.payload["usd-coin"]), sol: toAsset(entry.payload.solana) };
 }
 
+// ---------- display currencies ----------
+
+/**
+ * Currencies the app can show amounts in. Checked against CoinGecko's
+ * /simple/supported_vs_currencies on 11 Dec 2026: NGN, ZAR, USD, GBP and EUR are supported;
+ * GHS and KES are NOT (so we don't offer them rather than invent a rate).
+ */
+export const DISPLAY_CURRENCIES = ["ngn", "zar", "usd", "gbp", "eur"] as const;
+export type DisplayCurrency = (typeof DISPLAY_CURRENCIES)[number];
+
+export interface UsdcFiatRates extends RateMeta {
+  /** 1 USDC in each display currency. */
+  perUsdc: Record<DisplayCurrency, number>;
+  lastUpdatedAt: Date;
+  endpoint: { path: string; params: Record<string, string | boolean> };
+}
+
+const FIAT_PARAMS = { ids: "usd-coin", vs_currencies: DISPLAY_CURRENCIES.join(","), include_last_updated_at: true } as const;
+const FiatPrice = z.object({
+  "usd-coin": z.object({
+    ngn: z.number().positive(),
+    zar: z.number().positive(),
+    usd: z.number().positive(),
+    gbp: z.number().positive(),
+    eur: z.number().positive(),
+    last_updated_at: z.number().int().positive(),
+  }),
+});
+
+/** 1 USDC in NGN, ZAR, USD, GBP and EUR via /simple/price. Cached 60 s. */
+export async function getUsdcFiatRates(deps: RatesDeps = {}): Promise<UsdcFiatRates> {
+  const client = deps.client ?? getCoinGeckoClient();
+  const entry = await cached(
+    `simple_price:usd-coin:${FIAT_PARAMS.vs_currencies}`,
+    LIVE_RATES_TTL_MS,
+    async () => {
+      const parsed = FiatPrice.safeParse(await client.get<unknown>("/simple/price", { ...FIAT_PARAMS }));
+      if (!parsed.success) throw new Error("CoinGecko display-currency rates were missing or malformed");
+      return parsed.data;
+    },
+    deps.cache,
+  );
+  const u = entry.payload["usd-coin"];
+  return {
+    ...meta(entry.fetchedAt),
+    perUsdc: { ngn: u.ngn, zar: u.zar, usd: u.usd, gbp: u.gbp, eur: u.eur },
+    lastUpdatedAt: new Date(u.last_updated_at * 1000),
+    endpoint: { path: "/simple/price", params: { ...FIAT_PARAMS } },
+  };
+}
+
 // ---------- history ----------
 
 const MarketChart = z.object({

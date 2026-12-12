@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatFiat,
   formatNgn,
   formatRateAsOf,
   formatUsdc,
@@ -102,5 +103,15 @@ describe("naira input", () => {
     expect(parseNgn("abc")).toBeNull();
     expect(parseNgn("-5")).toBeNull();
     expect(parseNgn("1.234")).toBeNull();
+  });
+});
+
+describe("formatFiat", () => {
+  it("formats each display currency with its own symbol", () => {
+    expect(formatFiat(1447.92, "ngn")).toBe(formatNgn(1447.92));
+    expect(formatFiat(17.4, "zar")).toMatch(/^R\s?17\.40$/);
+    expect(formatFiat(0.75, "gbp")).toBe("£0.75");
+    expect(formatFiat(0.86, "eur")).toBe("€0.86");
+    expect(formatFiat(1, "usd")).toBe("$1.00");
   });
 });
